@@ -3,6 +3,8 @@ name: Build APK
 on:
   workflow_dispatch:
 
+permissions:
+  contents: write
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -67,3 +69,12 @@ jobs:
         with:
           name: capy-core-debug
           path: ZalithLauncher/build/outputs/apk/debug/*.apk
+      - name: Publish APK to Releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="apk-${GITHUB_RUN_NUMBER}"
+          APK=$(ls ZalithLauncher/build/outputs/apk/debug/*.apk | head -n 1)
+          cp "$APK" CapyLauncher.apk
+          unzip -tq CapyLauncher.apk
+          gh release create "$TAG" CapyLauncher.apk --target "$GITHUB_SHA" --title "Capy Launcher $TAG" --notes "Debug APK (arm64). Tek dosya, zip yok."
