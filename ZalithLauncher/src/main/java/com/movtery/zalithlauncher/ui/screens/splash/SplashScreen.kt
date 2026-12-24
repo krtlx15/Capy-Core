@@ -83,44 +83,13 @@ private fun NavigationUI(
         screenViewModel.splashScreen.currentKey = currentKey
     }
 
-    if (backStack.isNotEmpty()) {
-        NestedNavDisplay(
-            ownerKey = screenViewModel.splashScreen,
-            backStack = backStack,
-            modifier = modifier,
-            onBack = {},
-            transitionSpec = rememberTransitionSpec(),
-            popTransitionSpec = rememberTransitionSpec(),
-            entryProvider = entryProvider {
-                entry<SplashOperation.Loading> {
-                    LoadingScreen(screenViewModel = screenViewModel)
-                }
-                entry<SplashOperation.Welcome> {
-                    WelcomeScreen(
-                        modifier = Modifier.fillMaxSize(),
-                        onFinished = onWelcomeFinished,
-                        availableAgreement = availableAgreement,
-                        screenViewModel = screenViewModel
-                    )
-                }
-                entry<SplashOperation.Unpacking> {
-                    UnpackScreen(
-                        items = unpackItems,
-                        screenViewModel = screenViewModel,
-                        onAgreeClick = startAllTask
-                    )
-                }
-                entry<SplashOperation.ArchMismatch> {
-                    ArchMismatchScreen(
-                        screenViewModel = screenViewModel,
-                        onExitClick = onExitClick,
-                    )
-                }
-            }
-        )
-    } else {
-        Box(modifier)
-    }
+    com.capy.launcher.CapySplashScreen(
+        op = currentKey,
+        items = unpackItems,
+        startAllTask = startAllTask,
+        onWelcomeFinished = onWelcomeFinished,
+        onExit = onExitClick
+    )
 }
 
 @Composable
