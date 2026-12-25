@@ -314,7 +314,6 @@ fun LoaderIcon(name: String, size: Int) {
     androidx.compose.foundation.Image(
         painter = androidx.compose.ui.res.painterResource(res),
         contentDescription = name,
-        filterQuality = androidx.compose.ui.graphics.FilterQuality.None,
         modifier = Modifier.size(size.dp).clip(shape)
     )
 }
