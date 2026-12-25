@@ -303,23 +303,20 @@ fun InstanceScreen(st: AppState, nav: Nav) {
 @Composable
 fun LoaderIcon(name: String, size: Int) {
     val shape = RoundedCornerShape((size / 4).dp)
-    if (name == "Vanilla") {
-        Column(Modifier.size(size.dp).clip(shape)) {
-            Box(Modifier.fillMaxWidth().weight(0.35f).background(Color(0xFF5DAA3F)))
-            Box(Modifier.fillMaxWidth().weight(0.65f).background(Color(0xFF8B5A2B)))
-        }
-        return
+    val res = when (name) {
+        "Vanilla" -> com.movtery.zalithlauncher.R.drawable.loader_vanilla
+        "OptiFine" -> com.movtery.zalithlauncher.R.drawable.loader_optifine
+        "Fabric" -> com.movtery.zalithlauncher.R.drawable.loader_fabric
+        "Quilt" -> com.movtery.zalithlauncher.R.drawable.loader_quilt
+        "Forge" -> com.movtery.zalithlauncher.R.drawable.loader_forge
+        else -> com.movtery.zalithlauncher.R.drawable.loader_neoforge
     }
-    val (bg, fg, t) = when (name) {
-        "OptiFine" -> Triple(Color(0xFFD9763A), Color.White, "O")
-        "Fabric" -> Triple(Color(0xFFDBD0B4), Color(0xFF3B2E1E), "F")
-        "Quilt" -> Triple(Color(0xFF8B6BD0), Color.White, "Q")
-        "Forge" -> Triple(Color(0xFF3F5B7A), Color.White, "Fg")
-        else -> Triple(Color(0xFFE8913A), Color.White, "N")
-    }
-    Box(Modifier.size(size.dp).clip(shape).background(bg), contentAlignment = Alignment.Center) {
-        Text(t, color = fg, fontSize = (size * 0.46f).sp, fontWeight = FontWeight.ExtraBold)
-    }
+    androidx.compose.foundation.Image(
+        painter = androidx.compose.ui.res.painterResource(res),
+        contentDescription = name,
+        filterQuality = androidx.compose.ui.graphics.FilterQuality.None,
+        modifier = Modifier.size(size.dp).clip(shape)
+    )
 }
 
 @Composable

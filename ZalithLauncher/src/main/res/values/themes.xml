@@ -8,6 +8,7 @@
         <item name="postSplashScreenTheme">@style/AppTheme.ZalithLauncher</item>
         <item name="windowSplashScreenAnimatedIcon">@drawable/splash_launcher</item>
         <item name="windowSplashScreenAnimationDuration">200</item>
+        <item name="windowSplashScreenBackground">#3B2918</item>
         <item name="windowActionBar">false</item>
         <item name="windowNoTitle">true</item>
         <item name="android:windowFullscreen">true</item>

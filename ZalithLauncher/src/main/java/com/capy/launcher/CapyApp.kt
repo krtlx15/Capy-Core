@@ -66,9 +66,7 @@ fun CapyApp(st: AppState) {
         Nav(
             go = { r ->
                 when (r) {
-                    "accounts" -> CapyBridge.openEngine("accounts")
                     "settings", "control" -> CapyBridge.openEngine("settings")
-                    "instance" -> CapyBridge.openEngine("versions")
                     "loading" -> CapyBridge.play()
                     else -> stack = stack + r
                 }

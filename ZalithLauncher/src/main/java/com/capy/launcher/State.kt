@@ -17,6 +17,7 @@ import androidx.compose.runtime.setValue
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
+import kotlinx.coroutines.launch
 
 data class Inst(
     val name: String,
@@ -214,17 +215,30 @@ class AppState(val ctx: Context) {
         ensureDirs()
     }
 
+    private fun engineVersion(name: String) =
+        com.movtery.zalithlauncher.game.version.installed.VersionsManager.versions.value
+            .firstOrNull { it.getVersionName() == name }
+
     fun updateCurrent(i: Inst) {
+        val old = instances.getOrNull(selected)
+        if (old != null && i.name != old.name) {
+            val v = engineVersion(old.name)
+            if (v != null) {
+                try {
+                    com.movtery.zalithlauncher.game.version.installed.VersionsManager.renameVersion(v, i.name)
+                } catch (e: Exception) { }
+                return
+            }
+        }
         instances[selected] = i
         saveInstances()
         ensureDirs()
     }
 
     fun deleteCurrent(): Boolean {
-        if (instances.size <= 1) return false
-        instances.removeAt(selected)
-        selected = 0
-        saveInstances()
+        val n = instances.getOrNull(selected)?.name ?: return false
+        val v = engineVersion(n) ?: return false
+        com.movtery.zalithlauncher.game.version.installed.VersionsManager.deleteVersion(v)
         return true
     }
 
@@ -253,6 +267,19 @@ class AppState(val ctx: Context) {
         f.parentFile?.mkdirs()
         f.writeBytes(bytes)
         skinTick++
+        val acc = com.movtery.zalithlauncher.game.account.AccountsManager.accountsFlow.value
+            .firstOrNull { it.username == name }
+        if (acc != null) {
+            val model = if (bmp.height == 64 && android.graphics.Color.alpha(bmp.getPixel(55, 20)) == 0) com.movtery.zalithlauncher.game.account.wardrobe.skin.SkinModelType.ALEX
+                else com.movtery.zalithlauncher.game.account.wardrobe.skin.SkinModelType.STEVE
+            kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch {
+                try {
+                    val store = com.movtery.zalithlauncher.game.account.wardrobe.skin.AccountSkinStore
+                    val r = store.importSkin(bytes, model)
+                    store.applyLibrary(acc, r.entry.sha256)
+                } catch (e: Exception) { }
+            }
+        }
         return "Skin eklendi: " + name
     }
 
