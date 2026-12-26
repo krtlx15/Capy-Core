@@ -145,13 +145,17 @@ fun CapyField(
     value: String,
     onChange: (String) -> Unit,
     hint: String,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    keyboardOptions: androidx.compose.foundation.text.KeyboardOptions = androidx.compose.foundation.text.KeyboardOptions.Default,
+    keyboardActions: androidx.compose.foundation.text.KeyboardActions = androidx.compose.foundation.text.KeyboardActions.Default
 ) {
     val shape = RoundedCornerShape(12.dp)
     BasicTextField(
         value = value,
         onValueChange = onChange,
         singleLine = true,
+        keyboardOptions = keyboardOptions,
+        keyboardActions = keyboardActions,
         textStyle = TextStyle(color = C.cream, fontSize = 15.sp, fontWeight = FontWeight.SemiBold),
         cursorBrush = SolidColor(C.gold),
         modifier = modifier.height(46.dp),
@@ -272,7 +276,7 @@ fun Shell(
             )
         }
         Column(Modifier.weight(1f).fillMaxHeight().padding(horizontal = 16.dp, vertical = 10.dp)) {
-            Row(Modifier.fillMaxWidth().height(56.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth().height(58.dp), verticalAlignment = Alignment.CenterVertically) {
                 if (back) {
                     IconBtn(Icons.Filled.ArrowBack, "Geri", { nav.back() })
                     Spacer(Modifier.width(12.dp))
@@ -283,38 +287,29 @@ fun Shell(
                 }
                 Row(
                     Modifier
+                        .height(56.dp)
                         .clip(RoundedCornerShape(14.dp))
                         .background(Color(0xFF3A2A1B))
                         .border(2.dp, Color(0xFF5A4029), RoundedCornerShape(14.dp))
                         .clickable { nav.go("accounts") }
-                        .padding(horizontal = 14.dp, vertical = 10.dp),
+                        .padding(horizontal = 10.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     val acc = state.account
                     if (acc == null) {
                         Text("Hesap ekle", color = C.cream, fontSize = 14.sp, fontWeight = FontWeight.Bold)
                     } else {
-                        val hb = androidx.compose.runtime.remember(acc, state.skinTick) { if (state.hasSkin(acc)) state.skinHead(acc) else null }
-                        if (hb != null) {
-                            Image(
-                                hb.asImageBitmap(), null,
-                                Modifier.size(38.dp).clip(RoundedCornerShape(8.dp)),
-                                contentScale = ContentScale.Crop, filterQuality = androidx.compose.ui.graphics.FilterQuality.None
-                            )
-                        } else {
-                            Image(
-                                painterResource(com.movtery.zalithlauncher.R.drawable.capy_head), null,
-                                Modifier.size(38.dp).clip(RoundedCornerShape(8.dp)), contentScale = ContentScale.Crop
-                            )
-                        }
+                        Head(state, acc, 38)
                         Column(
-                            Modifier.padding(horizontal = 12.dp).widthIn(min = 64.dp),
+                            Modifier.padding(horizontal = 10.dp).widthIn(min = 64.dp),
                             horizontalAlignment = Alignment.CenterHorizontally
                         ) {
-                            Text(acc, color = C.cream, fontSize = 15.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1)
-                            Text("Cracked", color = Color(0xFF9A9A9A), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                            val tight = TextStyle(
+                                platformStyle = androidx.compose.ui.text.PlatformTextStyle(includeFontPadding = false)
+                            )
+                            Text(acc, color = C.cream, fontSize = 15.sp, lineHeight = 18.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1, style = tight)
+                            Text("Cracked", color = Color(0xFFB0B0B0), fontSize = 11.sp, lineHeight = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1, style = tight)
                         }
-                        Spacer(Modifier.width(38.dp))   // isim tam ortada dursun diye sol kafayla dengelenir
                     }
                 }
                 Spacer(Modifier.width(10.dp))
@@ -342,10 +337,11 @@ fun SceneVar(seed: Int, alpha: Float) {
     Box(Modifier.fillMaxSize()) {
         Image(
             painterResource(com.movtery.zalithlauncher.R.drawable.capy_scene), null,
-            Modifier.fillMaxSize().alpha(alpha)
+            Modifier.fillMaxSize()
                 .graphicsLayer(scaleX = if (v % 2 == 1) -zoom else zoom, scaleY = zoom),
             contentScale = ContentScale.Crop,
-            alignment = androidx.compose.ui.BiasAlignment(ax, ay)
+            alignment = androidx.compose.ui.BiasAlignment(ax, ay),
+            alpha = alpha
         )
         Box(Modifier.fillMaxSize().background(tint))
     }

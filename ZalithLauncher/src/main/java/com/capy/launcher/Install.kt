@@ -8,6 +8,7 @@ import com.movtery.zalithlauncher.game.addons.modloader.fabriclike.fabric.Fabric
 import com.movtery.zalithlauncher.game.addons.modloader.fabriclike.quilt.QuiltVersions
 import com.movtery.zalithlauncher.game.addons.modloader.forgelike.forge.ForgeVersions
 import com.movtery.zalithlauncher.game.addons.modloader.forgelike.neoforge.NeoForgeVersions
+import com.movtery.zalithlauncher.game.addons.modloader.optifine.OptiFineVersions
 import com.movtery.zalithlauncher.game.download.game.GameDownloadInfo
 import com.movtery.zalithlauncher.game.download.game.GameInstaller
 import com.movtery.zalithlauncher.game.version.installed.VersionsManager
@@ -72,6 +73,12 @@ object CapyInstall {
                         val v = l?.firstOrNull()
                             ?: throw RuntimeException("Bu sürüm için NeoForge bulunamadı")
                         GameDownloadInfo(mc, name, neoforge = v)
+                    }
+                    "OptiFine" -> {
+                        val v = OptiFineVersions.fetchOptiFineList(gameVersion = mc)
+                            ?.firstOrNull()
+                            ?: throw RuntimeException("Bu sürüm için OptiFine bulunamadı")
+                        GameDownloadInfo(mc, name, optifine = v)
                     }
                     else -> throw RuntimeException("$loader henüz desteklenmiyor")
                 }

@@ -601,6 +601,25 @@ private fun customDark(
     )
 }
 
+private val capyScheme = darkColorScheme(
+    primary = Color(0xFFF5B934), onPrimary = Color(0xFF2A1A08),
+    primaryContainer = Color(0xFF5A4029), onPrimaryContainer = Color(0xFFFFD668),
+    secondary = Color(0xFFD9B779), onSecondary = Color(0xFF2A1A08),
+    secondaryContainer = Color(0xFF473320), onSecondaryContainer = Color(0xFFF7E8C9),
+    tertiary = Color(0xFF9CC27C), onTertiary = Color(0xFF14240A),
+    tertiaryContainer = Color(0xFF2F4A20), onTertiaryContainer = Color(0xFFD4F0BC),
+    error = Color(0xFFE5735B), onError = Color(0xFF3A0D04),
+    errorContainer = Color(0xFF5A2317), onErrorContainer = Color(0xFFFFDAD2),
+    background = Color(0xFF140D08), onBackground = Color(0xFFF7E8C9),
+    surface = Color(0xFF1C130C), onSurface = Color(0xFFF7E8C9),
+    surfaceVariant = Color(0xFF3A2A1B), onSurfaceVariant = Color(0xFFD8C4A0),
+    outline = Color(0xFF6B4D30), outlineVariant = Color(0xFF473320),
+    surfaceDim = Color(0xFF140D08), surfaceBright = Color(0xFF4A3524),
+    surfaceContainerLowest = Color(0xFF100A06), surfaceContainerLow = Color(0xFF211710),
+    surfaceContainer = Color(0xFF261A11), surfaceContainerHigh = Color(0xFF2D2016),
+    surfaceContainerHighest = Color(0xFF38281B),
+)
+
 @Composable
 fun ZalithLauncherTheme(
     darkTheme: Boolean = isLauncherInDarkTheme(),
@@ -617,43 +636,8 @@ fun ZalithLauncherTheme(
 
     val context = LocalContext.current
 
-    val targetColorScheme = remember(darkTheme, dynamicColor, colorTheme, customColor, customPaletteStyle) {
-        when {
-            dynamicColor && colorTheme == ColorThemeType.DYNAMIC && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> {
-                if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
-            }
-
-            darkTheme -> when (colorTheme) {
-                ColorThemeType.EMBERMIRE -> embermireDark
-                ColorThemeType.VELVET_ROSE -> velvetRoseDark
-                ColorThemeType.MISTWAVE -> mistwaveDark
-                ColorThemeType.GLACIER -> glacierDark
-                ColorThemeType.VERDANTFIELD -> verdantFieldDark
-                ColorThemeType.URBAN_ASH -> urbanAshDark
-                ColorThemeType.VERDANT_DAWN -> verdantDawnDark
-                ColorThemeType.CUSTOM -> customDark(
-                    color = customColor,
-                    style = customPaletteStyle
-                )
-                else -> embermireDark
-            }
-
-            else -> when (colorTheme) {
-                ColorThemeType.EMBERMIRE -> embermireLight
-                ColorThemeType.VELVET_ROSE -> velvetRoseLight
-                ColorThemeType.MISTWAVE -> mistwaveLight
-                ColorThemeType.GLACIER -> glacierLight
-                ColorThemeType.VERDANTFIELD -> verdantFieldLight
-                ColorThemeType.URBAN_ASH -> urbanAshLight
-                ColorThemeType.VERDANT_DAWN -> verdantDawnLight
-                ColorThemeType.CUSTOM -> customLight(
-                    color = customColor,
-                    style = customPaletteStyle
-                )
-                else -> embermireLight
-            }
-        }
-    }
+    // Capy: motorun butun pencereleri tek sabit Capy temasini kullanir
+    val targetColorScheme = capyScheme
 
     var currentDarkTheme by remember { mutableStateOf(darkTheme) }
     var currentDisplayScheme by remember { mutableStateOf(targetColorScheme) }

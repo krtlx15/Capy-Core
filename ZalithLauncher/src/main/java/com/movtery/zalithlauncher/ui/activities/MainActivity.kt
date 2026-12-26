@@ -39,7 +39,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
-import com.movtery.guide.GuideHost
 import com.movtery.petlib.PetGazeRouter
 import com.movtery.zalithlauncher.R
 import com.movtery.zalithlauncher.context.COPY_LABEL_LINK
@@ -55,45 +54,25 @@ import com.movtery.zalithlauncher.game.renderer.Renderers
 import com.movtery.zalithlauncher.game.version.installed.VersionsManager
 import com.movtery.zalithlauncher.notification.NotificationManager
 import com.movtery.zalithlauncher.path.PathManager
-import com.movtery.zalithlauncher.path.URL_SUPPORT
 import com.movtery.zalithlauncher.setting.LauncherSettings
-import com.movtery.zalithlauncher.setting.MiscSettings
 import com.movtery.zalithlauncher.ui.AndroidStringText
 import com.movtery.zalithlauncher.ui.androidText
 import com.movtery.zalithlauncher.ui.base.BaseAppCompatActivity
 import com.movtery.zalithlauncher.ui.base.ObserveFullScreenSetting
-import com.movtery.zalithlauncher.ui.buildAppendedText
-import com.movtery.zalithlauncher.ui.components.LocalFileRevisions
-import com.movtery.zalithlauncher.ui.components.SimpleAlertDialog
-import com.movtery.zalithlauncher.ui.guide.GuideKeys
-import com.movtery.zalithlauncher.ui.guide.GuideProgress
-import com.movtery.zalithlauncher.ui.guide.NextTipLabel
-import com.movtery.zalithlauncher.ui.guide.rememberAppGuides
-import com.movtery.zalithlauncher.ui.screens.NestedNavKey
-import com.movtery.zalithlauncher.ui.screens.NormalNavKey
-import com.movtery.zalithlauncher.ui.screens.content.elements.Background
 import com.movtery.zalithlauncher.ui.screens.content.elements.LaunchGameOperation
 import com.movtery.zalithlauncher.ui.screens.content.elements.TitleTaskFlowDialog
-import com.movtery.zalithlauncher.ui.screens.content.navigateToLogView
-import com.movtery.zalithlauncher.ui.screens.content.navigateToWeb
-import com.movtery.zalithlauncher.ui.screens.main.MainScreen
 import com.movtery.zalithlauncher.ui.screens.main.crashlogs.LogShareMenu
 import com.movtery.zalithlauncher.ui.screens.main.crashlogs.LogShareMenuOperation
 import com.movtery.zalithlauncher.ui.screens.main.crashlogs.ShareLinkOperation
 import com.movtery.zalithlauncher.ui.theme.ZalithLauncherTheme
-import com.movtery.zalithlauncher.ui.theme.festivals.FestivalEffects
 import com.movtery.zalithlauncher.ui.theme.festivals.FestivalTapObserver
 import com.movtery.zalithlauncher.ui.theme.showThemed
 import com.movtery.zalithlauncher.ui.toAndroidString
 import com.movtery.zalithlauncher.ui.vulkan_checker.VulkanChecker
-import com.movtery.zalithlauncher.upgrade.TooFrequentOperationException
-import com.movtery.zalithlauncher.upgrade.UpgradePrefs
 import com.movtery.zalithlauncher.utils.compareLangTag
 import com.movtery.zalithlauncher.utils.copyText
 import com.movtery.zalithlauncher.utils.device.VulkanCheckRequest
-import com.movtery.zalithlauncher.utils.festival.getTodayFestivals
 import com.movtery.zalithlauncher.utils.file.shareFile
-import com.movtery.zalithlauncher.utils.isChinese
 import com.movtery.zalithlauncher.utils.logging.Logger
 import com.movtery.zalithlauncher.utils.network.openLink
 import com.movtery.zalithlauncher.utils.network.openLinkInternal
@@ -102,8 +81,6 @@ import com.movtery.zalithlauncher.viewmodel.BackgroundViewModel
 import com.movtery.zalithlauncher.viewmodel.ErrorViewModel
 import com.movtery.zalithlauncher.viewmodel.EventViewModel
 import com.movtery.zalithlauncher.viewmodel.LaunchGameViewModel
-import com.movtery.zalithlauncher.viewmodel.LauncherUpgradeOperation
-import com.movtery.zalithlauncher.viewmodel.LauncherUpgradeViewModel
 import com.movtery.zalithlauncher.viewmodel.LogShareViewModel
 import com.movtery.zalithlauncher.viewmodel.LogsUploadViewModel
 import com.movtery.zalithlauncher.viewmodel.ModifyVersionOperation
@@ -112,14 +89,10 @@ import com.movtery.zalithlauncher.viewmodel.ModpackConfirmUseMobileDataOperation
 import com.movtery.zalithlauncher.viewmodel.ModpackImportOperation
 import com.movtery.zalithlauncher.viewmodel.ModpackImportViewModel
 import com.movtery.zalithlauncher.viewmodel.ModpackVersionNameOperation
-import com.movtery.zalithlauncher.viewmodel.ScreenBackStackViewModel
-import com.movtery.zalithlauncher.viewmodel.SponsorsDialog
-import com.movtery.zalithlauncher.viewmodel.SponsorsViewModel
 import com.movtery.zalithlauncher.viewmodel.VulkanCheckerViewModel
 import dagger.hilt.android.AndroidEntryPoint
 import java.io.File
 import java.util.Locale
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -128,8 +101,6 @@ private const val TAG = "MainActivity"
 
 @AndroidEntryPoint
 class MainActivity : BaseAppCompatActivity() {
-    /** true = Capy arayuzu, false = motorun kendi (Zalith) ekranlari */
-    private var capyMode by androidx.compose.runtime.mutableStateOf(true)
     private val capyState by lazy { com.capy.launcher.AppState(applicationContext) }
 
     override fun isIgnoreNotch(): Boolean = LauncherSettings.launcherFullScreen.getValue()
@@ -144,11 +115,6 @@ class MainActivity : BaseAppCompatActivity() {
         PetGazeRouter.onGenericMotionEvent(event)
         return super.dispatchGenericMotionEvent(event)
     }
-
-    /**
-     * 屏幕堆栈管理ViewModel
-     */
-    private val screenBackStackModel: ScreenBackStackViewModel by viewModels()
 
     /**
      * 启动游戏ViewModel
@@ -179,16 +145,6 @@ class MainActivity : BaseAppCompatActivity() {
      * 版本修改 ViewModel
      */
     private val modifyVersionViewModel: ModifyVersionViewModel by viewModels()
-
-    /**
-     * 启动器更新状态 ViewModel
-     */
-    val launcherUpgradeViewModel: LauncherUpgradeViewModel by viewModels()
-
-    /**
-     * 当月赞助者 ViewModel
-     */
-    private val sponsorsViewModel: SponsorsViewModel by viewModels()
 
     /**
      * 游戏日志分享菜单 ViewModel
@@ -232,20 +188,6 @@ class MainActivity : BaseAppCompatActivity() {
         //初始化通知管理（创建渠道）
         NotificationManager.initManager(this)
 
-        //检查更新
-        if (!isImporting && launcherUpgradeViewModel.operation == LauncherUpgradeOperation.None) {
-            lifecycleScope.launch {
-                launcherUpgradeViewModel.checkOnAppStart()
-            }
-        }
-
-        //拉取当月赞助者数据
-        lifecycleScope.launch {
-            sponsorsViewModel.loadOnStart(
-                showLastMonth = GuideProgress.isPlayed(GuideKeys.Main) && !isImporting
-            )
-        }
-
         //错误信息展示
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
@@ -275,12 +217,6 @@ class MainActivity : BaseAppCompatActivity() {
                         withContext(Dispatchers.Main) {
                             this@MainActivity.openLink(url)
                         }
-                    }
-                    is EventViewModel.Event.CheckUpdate -> {
-                        checkUpdate()
-                    }
-                    is EventViewModel.Event.ShowSponsors -> {
-                        sponsorsViewModel.openDialog()
                     }
                     is EventViewModel.Event.KeepScreen -> {
                         keepScreen(event.on)
@@ -332,64 +268,14 @@ class MainActivity : BaseAppCompatActivity() {
             }
         }
 
-        val finishedGame = MiscSettings.finishedGame
-        val showSponsorship = MiscSettings.showSponsorship
-
-        val festivals = getTodayFestivals(
-            containsChinese = isChinese(this@MainActivity)
-        )
-
         com.capy.launcher.CapyBridge.play = { launchGameViewModel.tryLaunch() }
-        com.capy.launcher.CapyBridge.openEngine = { target ->
-            capyMode = false
-            when (target) {
-                "accounts" -> screenBackStackModel.mainScreen.navigateTo(NestedNavKey.AccountManager(), useClassEquality = true)
-                "settings" -> screenBackStackModel.mainScreen.navigateTo(NestedNavKey.Settings(), useClassEquality = true)
-                "download" -> screenBackStackModel.mainScreen.navigateTo(NestedNavKey.Download(), useClassEquality = true)
-                "versions" -> screenBackStackModel.mainScreen.navigateTo(NormalNavKey.VersionsManager, useClassEquality = true)
-                else -> screenBackStackModel.mainScreen.clearWith(NormalNavKey.LauncherMain)
-            }
-        }
         setContent {
             ZalithLauncherTheme(
-                backgroundViewModel = backgroundViewModel,
-                festivals = festivals
+                backgroundViewModel = backgroundViewModel
             ) {
                 ObserveFullScreenSetting(LauncherSettings.launcherFullScreen.state)
 
-                val guides = rememberAppGuides(eventViewModel)
-                GuideHost(
-                    guides.mainScreen,
-                    nextTip = { NextTipLabel(it) }
-                ) {
-                    Background(
-                        modifier = Modifier.fillMaxSize(),
-                        viewModel = backgroundViewModel
-                    )
-
-                    if (capyMode) {
-                        com.capy.launcher.CapyApp(capyState)
-                    } else {
-                        androidx.activity.compose.BackHandler(
-                            enabled = screenBackStackModel.mainScreen.currentKey is NormalNavKey.LauncherMain ||
-                                screenBackStackModel.mainScreen.currentKey == null
-                        ) { capyMode = true }
-                        MainScreen(
-                            screenBackStackModel = screenBackStackModel,
-                            eventViewModel = eventViewModel,
-                            modpackImportViewModel = modpackImportViewModel,
-                            modifyVersionViewModel = modifyVersionViewModel,
-                            submitError = {
-                                errorViewModel.showError(it)
-                            }
-                        )
-                    }
-
-                    //节日彩蛋效果层
-                    FestivalEffects(
-                        modifier = Modifier.fillMaxSize(),
-                        festivals = festivals
-                    )
+                com.capy.launcher.CapyApp(capyState)
 
                     //启动游戏操作流程
                     LaunchGameOperation(
@@ -403,27 +289,19 @@ class MainActivity : BaseAppCompatActivity() {
                         submitError = {
                             errorViewModel.showError(it)
                         },
-                        toAccountManageScreen = { menu ->
-                            screenBackStackModel.mainScreen.navigateTo(
-                                screenKey = NestedNavKey.AccountManager(menu),
-                                useClassEquality = true
-                            )
+                        toAccountManageScreen = {
+                            com.capy.launcher.CapyBridge.route = "accounts"
                         },
                         toVersionManageScreen = {
-                            screenBackStackModel.mainScreen.removeAndNavigateTo(
-                                remove = NestedNavKey.VersionSettings::class,
-                                screenKey = NormalNavKey.VersionsManager
-                            )
+                            com.capy.launcher.CapyBridge.route = "home"
                         },
                         navigateToWeb = { url ->
-                            screenBackStackModel.mainScreen.backStack.navigateToWeb(url)
+                            this@MainActivity.openLink(url)
                         },
                         backToMain = {
-                            screenBackStackModel.mainScreen.clearWith(NormalNavKey.LauncherMain)
+                            com.capy.launcher.CapyBridge.route = "home"
                         },
-                        checkIfInWebScreen = {
-                            screenBackStackModel.mainScreen.currentKey is NormalNavKey.WebScreen
-                        }
+                        checkIfInWebScreen = { false }
                     )
 
                     //启动游戏流程展示
@@ -439,25 +317,6 @@ class MainActivity : BaseAppCompatActivity() {
                             }
                         )
                     }
-                }
-
-                //显示赞助支持的小弹窗
-                if (!isImporting && finishedGame.state >= 100 && showSponsorship.state) {
-                    SimpleAlertDialog(
-                        title = stringResource(R.string.about_sponsor),
-                        text = stringResource(R.string.game_saponsorship_finished_game, finishedGame.state),
-                        dismissText = stringResource(R.string.generic_close),
-                        onDismiss = {
-                            showSponsorship.save(false)
-                        },
-                        onConfirm = {
-                            showSponsorship.save(false)
-                            eventViewModel.sendEvent(
-                                EventViewModel.Event.OpenLink(URL_SUPPORT)
-                            )
-                        }
-                    )
-                }
 
                 ModpackImportOperation(
                     operation = modpackImportViewModel.importOperation,
@@ -501,9 +360,7 @@ class MainActivity : BaseAppCompatActivity() {
                             }
                         },
                         onView = {
-                            screenBackStackModel.mainScreen.backStack.navigateToLogView(
-                                logPath = logFile.absolutePath
-                            )
+                            shareFile(this@MainActivity, logFile)
                             logShareViewModel.closeMenu()
                         },
                         onShare = {
@@ -532,24 +389,6 @@ class MainActivity : BaseAppCompatActivity() {
                     }
                 )
 
-                //检查更新操作流程
-                LauncherUpgradeOperation(
-                    operation = launcherUpgradeViewModel.operation,
-                    onChanged = { launcherUpgradeViewModel.operation = it },
-                    onIgnoredClick = { ver ->
-                        UpgradePrefs.lastIgnoredVersion = ver
-                    },
-                    onLinkClick = { eventViewModel.sendEvent(EventViewModel.Event.OpenLink(it)) }
-                )
-
-                //当月赞助者对话框 / 上月赞助者结算报告
-                SponsorsDialog(
-                    viewModel = sponsorsViewModel,
-                    onSupportClick = {
-                        eventViewModel.sendEvent(EventViewModel.Event.OpenLink(URL_SUPPORT))
-                    }
-                )
-
                 //版本修改操作流程
                 ModifyVersionOperation(
                     operation = modifyVersionViewModel.installOperation,
@@ -557,8 +396,6 @@ class MainActivity : BaseAppCompatActivity() {
                     installer = modifyVersionViewModel.installer,
                     onModify = { payload ->
                         modifyVersionViewModel.modify(this@MainActivity, payload)
-                        //任务开始执行，立刻返回主界面，不停留在可能失效的版本设置屏幕
-                        screenBackStackModel.mainScreen.clearWith(NormalNavKey.LauncherMain)
                     },
                     onCancel = {
                         modifyVersionViewModel.cancel()
@@ -619,39 +456,6 @@ class MainActivity : BaseAppCompatActivity() {
     private suspend fun checkVulkan(request: VulkanCheckRequest) {
         withContext(Dispatchers.Main) {
             vulkanCheckerViewModel.changeOperation(vulkanCheckerViewModel.check(request))
-        }
-    }
-
-    /**
-     * 检查启动器更新
-     */
-    private fun checkUpdate() {
-        lifecycleScope.launch(Dispatchers.IO) {
-            try {
-                val success = launcherUpgradeViewModel.checkManually(
-                    onInProgress = {
-                        withContext(Dispatchers.Main) {
-                            Toast.makeText(this@MainActivity, getString(R.string.generic_in_progress), Toast.LENGTH_SHORT).show()
-                        }
-                    },
-                    onIsLatest = {
-                        withContext(Dispatchers.Main) {
-                            Toast.makeText(this@MainActivity, getString(R.string.upgrade_is_latest), Toast.LENGTH_SHORT).show()
-                        }
-                    }
-                )
-                if (!success) throw RuntimeException()
-            } catch (e: CancellationException) {
-                throw e
-            } catch (_: TooFrequentOperationException) {
-                //太频繁了
-                return@launch
-            } catch (_: Exception) {
-                withContext(Dispatchers.Main) {
-                    Toast.makeText(this@MainActivity, getString(R.string.upgrade_get_remote_failed), Toast.LENGTH_SHORT).show()
-                }
-                return@launch
-            }
         }
     }
 

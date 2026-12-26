@@ -1,8 +1,12 @@
 package com.capy.launcher
 
-/** Capy arayuzu ile oyun motoru (Zalith cekirdegi) arasindaki kopru. MainActivity doldurur. */
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+
+/** Capy arayuzu ile oyun cekirdegi arasindaki kopru. MainActivity doldurur. */
 object CapyBridge {
     var play: () -> Unit = {}
-    /** hedef: "accounts", "settings", "download", "versions", "main" */
-    var openEngine: (String) -> Unit = {}
+    /** Cekirdegin istedigi Capy sayfasi ("home", "accounts"...). */
+    var route by mutableStateOf<String?>(null)
 }

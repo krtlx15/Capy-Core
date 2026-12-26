@@ -17,16 +17,26 @@ import androidx.compose.runtime.setValue
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
-import kotlinx.coroutines.launch
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import com.movtery.zalithlauncher.game.account.Account
+import com.movtery.zalithlauncher.game.account.AccountType
+import com.movtery.zalithlauncher.game.account.AccountsManager
+import com.movtery.zalithlauncher.game.account.wardrobe.skin.AccountSkinStore
+import com.movtery.zalithlauncher.game.account.wardrobe.skin.DefaultSkin
+import com.movtery.zalithlauncher.game.account.wardrobe.skin.DefaultSkins
+import com.movtery.zalithlauncher.game.account.wardrobe.skin.SkinModelType
+import com.movtery.zalithlauncher.game.control.ControlManager
+import com.movtery.zalithlauncher.game.version.installed.Version
+import com.movtery.zalithlauncher.game.version.installed.VersionsManager
+import com.movtery.zalithlauncher.path.PathManager
+import com.movtery.zalithlauncher.setting.ControlSettings
+import com.movtery.layer_controller.utils.saveToFile
 
 data class Inst(
     val name: String,
     val version: String,
-    val loader: String,
-    val controls: String = "default.json",
-    val jvm: String = "",
-    val java: String = "Otomatik",
-    val renderer: String = "LTW"
+    val loader: String
 )
 
 data class KeyDef(
@@ -85,7 +95,7 @@ fun defaultKeys(): List<KeyDef> {
         KeyDef("gui", "GUI", m, bot - m, s, s, "GUI gizle"),
         KeyDef("pri", "Sol tık", m, sh - 3 * m - 3 * s, s, s, "Sol tık"),
         KeyDef("sec", "Sağ tık", 3 * m + 2 * s, sh - 3 * m - 3 * s, s, s, "Sağ tık"),
-        KeyDef("mouse", "Fare", rgt, m, bw, bh, "Fare aç/kapa"),
+        KeyDef("mouse", "Menü", rgt, m, bw, bh, "Menü"),
         KeyDef("debug", "Debug", m, m, bw, bh, "F3"),
         KeyDef("chat", "Chat", 2 * m + bw, m, bw, bh, "T"),
         KeyDef("tab", "Tab", 4 * m + 3 * bw, m, bw, bh, "Tab"),
@@ -107,6 +117,7 @@ class AppState(val ctx: Context) {
     var account by mutableStateOf<String?>(null)
     val accounts = mutableStateListOf<String>()
     val keys = mutableStateListOf<KeyDef>()
+    var skinTick by mutableIntStateOf(0)
 
     var layout: String = sp.getString("layout", "default") ?: "default"
 
@@ -116,81 +127,29 @@ class AppState(val ctx: Context) {
         val smallPx = minOf(dmi.widthPixels, dmi.heightPixels).toFloat()
         REF_H = sp.getFloat("refh", (960f * smallPx / bigPx).coerceIn(400f, 700f))
         DP_F = 960f / (bigPx / dmi.density).coerceIn(500f, 2000f)
-        load()
-        ensureDirs()
+        cleanupOldFolders()
+        loadKeys()
     }
+
+    // ---------- Surumler ----------
+    private val instDirs = HashMap<String, File>()
 
     fun cur(): Inst = if (instances.isEmpty()) Inst("Sürüm yok", "", "") else instances[selected.coerceIn(0, instances.size - 1)]
 
-    private fun load() {
-        try {
-            val arr = JSONArray(sp.getString("instances", "[]"))
-            for (i in 0 until arr.length()) {
-                val o = arr.getJSONObject(i)
-                instances.add(
-                    Inst(
-                        o.getString("name"), o.getString("version"), o.getString("loader"),
-                        o.optString("controls", "default.json"), o.optString("jvm", ""),
-                        o.optString("java", "Otomatik"), o.optString("renderer", "LTW")
-                    )
-                )
-            }
-        } catch (e: Exception) {
-        }
-        instances.clear()
-        selected = 0
-        account = null
-        try {
-            // hesaplar artik oyun motorundan gelir
-        } catch (e: Exception) {
-        }
-        try {
-            val k = JSONArray(sp.getString("keys2", "[]"))
-            for (i in 0 until k.length()) {
-                val o = k.getJSONObject(i)
-                keys.add(
-                    KeyDef(
-                        o.getString("id"), o.getString("label"),
-                        o.getDouble("x").toFloat(), o.getDouble("y").toFloat(),
-                        o.getDouble("w").toFloat(), o.getDouble("h").toFloat(),
-                        o.optString("mapping", ""), o.optBoolean("toggle", false),
-                        o.optDouble("alpha", 0.8).toFloat(),
-                        o.optDouble("corner", 8.0).toFloat(), o.optDouble("stroke", 0.0).toFloat(),
-                        o.optInt("bg", 0xFF000000.toInt()), o.optInt("line", 0xFFFFFFFF.toInt())
-                    )
-                )
-            }
-        } catch (e: Exception) {
-        }
-        if (keys.isEmpty()) keys.addAll(defaultKeys())
-    }
-
-    fun saveInstances() {
-        val arr = JSONArray()
-        for (i in instances) {
-            arr.put(
-                JSONObject().put("name", i.name).put("version", i.version).put("loader", i.loader)
-                    .put("controls", i.controls).put("jvm", i.jvm).put("java", i.java)
-                    .put("renderer", i.renderer)
-            )
-        }
-        sp.edit().putString("instances", arr.toString()).putInt("selected", selected).apply()
-    }
-
     fun select(i: Int) {
         selected = i
-        instances.getOrNull(i)?.let { com.movtery.zalithlauncher.game.version.installed.VersionsManager.saveCurrentVersion(it.name) }
+        instances.getOrNull(i)?.let { VersionsManager.saveCurrentVersion(it.name) }
     }
 
-    private val instDirs = HashMap<String, File>()
-
-    fun applyVersions(list: List<com.movtery.zalithlauncher.game.version.installed.Version>, current: String?) {
+    fun applyVersions(list: List<Version>, current: String?) {
         instances.clear()
         instDirs.clear()
         for (v in list) {
             val n = v.getVersionName()
             val info = v.getVersionInfo()
-            val loader = info?.primaryLoader?.loader?.displayName?.takeIf { it.isNotBlank() } ?: "Vanilla"
+            val loader = info?.loaderInfos?.firstOrNull { it.loader.isLoader }?.loader?.displayName
+                ?: info?.loaderInfos?.firstOrNull { it.loader.displayName == "OptiFine" }?.loader?.displayName
+                ?: "Vanilla"
             instances.add(Inst(n, info?.minecraftVersion ?: n, loader))
             try { instDirs[n] = v.getGameDir() } catch (e: Exception) { }
         }
@@ -198,120 +157,157 @@ class AppState(val ctx: Context) {
         selected = names.indexOf(current).let { if (it < 0) 0 else it }
     }
 
-    /** Secili surumun gercek oyun klasoru (mods, resourcepacks, shaderpacks burada). */
-    fun instanceDir(name: String): File =
-        instDirs[name] ?: File(gameDir(), "instances/" + safe(name))
+    fun version(name: String): Version? =
+        VersionsManager.versions.value.firstOrNull { it.getVersionName() == name }
 
+    /** Surumun gercek oyun klasoru (mods, resourcepacks, shaderpacks burada). */
+    fun instanceDir(name: String): File =
+        instDirs[name] ?: File(com.movtery.zalithlauncher.game.path.getGameHome())
+
+    // ---------- Hesaplar ----------
     fun applyAccounts(names: List<String>, current: String?) {
         accounts.clear()
         accounts.addAll(names.distinct())
         account = current
+        skinTick++
     }
 
-    fun addInstance(i: Inst) {
-        instances.add(i)
-        selected = instances.size - 1
-        saveInstances()
-        ensureDirs()
-    }
+    fun accountOf(name: String): Account? =
+        AccountsManager.accountsFlow.value.firstOrNull { it.username == name }
 
-    private fun engineVersion(name: String) =
-        com.movtery.zalithlauncher.game.version.installed.VersionsManager.versions.value
-            .firstOrNull { it.getVersionName() == name }
-
-    fun updateCurrent(i: Inst) {
-        val old = instances.getOrNull(selected)
-        if (old != null && i.name != old.name) {
-            val v = engineVersion(old.name)
-            if (v != null) {
-                try {
-                    com.movtery.zalithlauncher.game.version.installed.VersionsManager.renameVersion(v, i.name)
-                } catch (e: Exception) { }
-                return
-            }
+    /** Cevrimdisi hesap ekler. Basariliysa null, degilse hata yazisi doner. */
+    suspend fun addAccount(name: String): String? = withContext(Dispatchers.IO) {
+        try {
+            val acc = Account(username = name, accountType = AccountType.Local)
+            AccountsManager.suspendSaveAccount(acc)
+            if (AccountsManager.accountsFlow.value.any { it.uniqueUUID == acc.uniqueUUID }) null
+            else "Hesap kaydedilemedi"
+        } catch (e: Exception) {
+            "Hesap eklenemedi: " + (e.message ?: e.toString())
         }
-        instances[selected] = i
-        saveInstances()
-        ensureDirs()
-    }
-
-    fun deleteCurrent(): Boolean {
-        val n = instances.getOrNull(selected)?.name ?: return false
-        val v = engineVersion(n) ?: return false
-        com.movtery.zalithlauncher.game.version.installed.VersionsManager.deleteVersion(v)
-        return true
-    }
-
-    fun addAccount(name: String) {
-        com.movtery.zalithlauncher.game.account.localLogin(name, null)
     }
 
     fun useAccount(name: String) {
-        com.movtery.zalithlauncher.game.account.AccountsManager.accountsFlow.value
-            .firstOrNull { it.username == name }
-            ?.let { com.movtery.zalithlauncher.game.account.AccountsManager.setCurrentAccount(it) }
-    }
-
-    var skinTick by mutableIntStateOf(0)
-
-    fun skinFile(n: String) = File(gameDir(), "skins/" + safe(n) + ".png")
-
-    fun hasSkin(n: String) = skinFile(n).exists()
-
-    /** Hesaba ozel skin (64x64 veya 64x32 PNG). Mesaj dondurur. */
-    fun setSkin(name: String, uri: Uri): String {
-        val bytes = ctx.contentResolver.openInputStream(uri)?.use { it.readBytes() } ?: return "Dosya okunamadı"
-        val bmp = BitmapFactory.decodeByteArray(bytes, 0, bytes.size) ?: return "Bu bir PNG resmi değil"
-        if (bmp.width != 64 || (bmp.height != 64 && bmp.height != 32)) return "Skin 64x64 veya 64x32 olmalı (bu: " + bmp.width + "x" + bmp.height + ")"
-        val f = skinFile(name)
-        f.parentFile?.mkdirs()
-        f.writeBytes(bytes)
-        skinTick++
-        val acc = com.movtery.zalithlauncher.game.account.AccountsManager.accountsFlow.value
-            .firstOrNull { it.username == name }
-        if (acc != null) {
-            val model = if (bmp.height == 64 && android.graphics.Color.alpha(bmp.getPixel(55, 20)) == 0) com.movtery.zalithlauncher.game.account.wardrobe.skin.SkinModelType.ALEX
-                else com.movtery.zalithlauncher.game.account.wardrobe.skin.SkinModelType.STEVE
-            kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch {
-                try {
-                    val store = com.movtery.zalithlauncher.game.account.wardrobe.skin.AccountSkinStore
-                    val r = store.importSkin(bytes, model)
-                    store.applyLibrary(acc, r.entry.sha256)
-                } catch (e: Exception) { }
-            }
-        }
-        return "Skin eklendi: " + name
-    }
-
-    fun clearSkin(name: String) {
-        skinFile(name).delete()
-        skinTick++
-    }
-
-    /** Skin'in yuz kismi (8x8, sapka katmani ustte), buyutulmus. */
-    fun skinHead(name: String): Bitmap? {
-        return try {
-            val b = BitmapFactory.decodeFile(skinFile(name).absolutePath) ?: return null
-            val out = Bitmap.createBitmap(8, 8, Bitmap.Config.ARGB_8888)
-            val c = android.graphics.Canvas(out)
-            c.drawBitmap(Bitmap.createBitmap(b, 8, 8, 8, 8), 0f, 0f, null)
-            if (b.height == 64) c.drawBitmap(Bitmap.createBitmap(b, 40, 8, 8, 8), 0f, 0f, null)
-            Bitmap.createScaledBitmap(out, 64, 64, false)
-        } catch (e: Exception) {
-            null
-        }
+        accountOf(name)?.let { AccountsManager.setCurrentAccount(it) }
     }
 
     fun removeAccount(name: String) {
-        com.movtery.zalithlauncher.game.account.AccountsManager.accountsFlow.value
+        AccountsManager.accountsFlow.value
             .filter { it.username == name }
-            .forEach { com.movtery.zalithlauncher.game.account.AccountsManager.deleteAccount(it) }
+            .forEach { AccountsManager.deleteAccount(it) }
     }
 
-    private fun persistAccounts() {
-        val a = JSONArray()
-        for (n in accounts) a.put(n)
-        sp.edit().putString("accounts", a.toString()).putString("account", account).apply()
+    // ---------- Skin (motorun gardirobu: oyunda gorunen skin budur) ----------
+    fun skinBitmap(name: String): Bitmap? = try {
+        val acc = accountOf(name)
+        val skin = acc?.let { AccountSkinStore.currentSkin(it) }
+        skin?.let { BitmapFactory.decodeByteArray(it.bytes, 0, it.bytes.size) }
+    } catch (e: Exception) {
+        null
+    }
+
+    fun skinSlim(name: String): Boolean = try {
+        accountOf(name)?.let { AccountSkinStore.currentSkin(it) }?.model == SkinModelType.ALEX
+    } catch (e: Exception) {
+        false
+    }
+
+    fun hasSkin(name: String): Boolean = skinBitmap(name) != null
+
+    /** Skin'in yuz kismi (8x8, sapka katmani ustte), buyutulmus. */
+    fun skinHead(name: String): Bitmap? = skinBitmap(name)?.let { headOf(it) }
+
+    fun headOf(b: Bitmap): Bitmap? = try {
+        val f = b.width / 64
+        val out = Bitmap.createBitmap(8 * f, 8 * f, Bitmap.Config.ARGB_8888)
+        val c = android.graphics.Canvas(out)
+        c.drawBitmap(Bitmap.createBitmap(b, 8 * f, 8 * f, 8 * f, 8 * f), 0f, 0f, null)
+        c.drawBitmap(Bitmap.createBitmap(b, 40 * f, 8 * f, 8 * f, 8 * f), 0f, 0f, null)
+        Bitmap.createScaledBitmap(out, 64, 64, false)
+    } catch (e: Exception) {
+        null
+    }
+
+    fun defaultSkinBytes(skin: DefaultSkin, slim: Boolean): ByteArray =
+        ctx.assets.open(skin.variantFor(if (slim) SkinModelType.ALEX else SkinModelType.STEVE).assetPath)
+            .use { it.readBytes() }
+
+    suspend fun setDefaultSkin(name: String, skin: DefaultSkin, slim: Boolean): String = withContext(Dispatchers.IO) {
+        try {
+            val acc = accountOf(name) ?: return@withContext "Hesap bulunamadı"
+            val model = if (slim) SkinModelType.ALEX else SkinModelType.STEVE
+            AccountSkinStore.setDefaultSkinModel(skin.id, model)
+            AccountSkinStore.applyDefault(acc, skin, model, defaultSkinBytes(skin, slim))
+            "Skin seçildi"
+        } catch (e: Exception) {
+            "Skin seçilemedi: " + (e.message ?: e.toString())
+        }
+    }
+
+    suspend fun setSkinBytes(name: String, bytes: ByteArray, slim: Boolean): String = withContext(Dispatchers.IO) {
+        try {
+            val acc = accountOf(name) ?: return@withContext "Hesap bulunamadı"
+            val opts = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            BitmapFactory.decodeByteArray(bytes, 0, bytes.size, opts)
+            if (opts.outWidth != 64 || (opts.outHeight != 64 && opts.outHeight != 32)) {
+                return@withContext "Skin 64x64 veya 64x32 PNG olmalı (bu: " + opts.outWidth + "x" + opts.outHeight + ")"
+            }
+            val model = if (slim) SkinModelType.ALEX else SkinModelType.STEVE
+            val entry = AccountSkinStore.importSkin(bytes, model).entry
+            val builtIn = DefaultSkins.findByHash(entry.sha256)
+            if (builtIn != null) {
+                return@withContext setDefaultSkin(name, builtIn, slim)
+            }
+            AccountSkinStore.replaceSkin(entry.sha256, bytes, model)
+            AccountSkinStore.applyLibrary(acc, entry.sha256)
+            "Skin eklendi"
+        } catch (e: Exception) {
+            "Skin eklenemedi: " + (e.message ?: e.toString())
+        }
+    }
+
+    suspend fun setSkin(name: String, uri: Uri, slim: Boolean): String {
+        val bytes = withContext(Dispatchers.IO) {
+            try { ctx.contentResolver.openInputStream(uri)?.use { it.readBytes() } } catch (e: Exception) { null }
+        } ?: return "Dosya okunamadı"
+        return setSkinBytes(name, bytes, slim)
+    }
+
+    /** Secili skinin kol tipini degistirir. */
+    suspend fun setSlim(name: String, slim: Boolean): String {
+        val acc = accountOf(name) ?: return "Hesap bulunamadı"
+        val cur = withContext(Dispatchers.IO) { AccountSkinStore.currentSkin(acc) } ?: return "Önce bir skin seç"
+        val builtIn = DefaultSkins.findByHash(cur.hash)
+        return if (builtIn != null) setDefaultSkin(name, builtIn, slim) else setSkinBytes(name, cur.bytes, slim)
+    }
+
+    suspend fun clearSkin(name: String): String = withContext(Dispatchers.IO) {
+        try {
+            val acc = accountOf(name) ?: return@withContext "Hesap bulunamadı"
+            AccountSkinStore.applyEmpty(acc)
+            "Skin kaldırıldı"
+        } catch (e: Exception) {
+            "Kaldırılamadı: " + (e.message ?: e.toString())
+        }
+    }
+
+    // ---------- Kontrol duzeni ----------
+    /** Capy editorunun kendi dosyalari: kullanicinin gormedigi ozel klasorde. */
+    private fun layoutDir() = File(ctx.filesDir, "capy_layouts").apply { mkdirs() }
+
+    private fun layoutFile(name: String) = File(layoutDir(), safe(name) + ".json")
+
+    private fun loadKeys() {
+        keys.clear()
+        try {
+            val f = layoutFile(layout)
+            val text = if (f.exists()) f.readText() else sp.getString("keys2", "[]") ?: "[]"
+            parseKeys(text)?.let { keys.addAll(it) }
+        } catch (e: Exception) {
+        }
+        if (keys.isEmpty()) {
+            keys.addAll(defaultKeys())
+        }
     }
 
     private fun keysJson(list: List<KeyDef>): String {
@@ -332,16 +328,28 @@ class AppState(val ctx: Context) {
         val j = keysJson(keys.toList())
         sp.edit().putString("keys2", j).putString("layout", layout).apply()
         try {
-            File(gameDir(), "controlmap").mkdirs()
-            File(gameDir(), "controlmap/" + safe(layout) + ".json").writeText(j)
+            layoutFile(layout).writeText(j)
         } catch (e: Exception) {
         }
     }
 
+    /** Duzeni oyunun okudugu klasore (control_layouts) yazar ve oyunda secili yapar. */
+    suspend fun applyLayoutToGame(): String = withContext(Dispatchers.IO) {
+        try {
+            val file = File(PathManager.DIR_CONTROL_LAYOUTS, "capy_" + safe(layout) + ".json")
+            val dm = ctx.resources.displayMetrics
+            val widthPx = maxOf(dm.widthPixels, dm.heightPixels).toFloat()
+            CapyLayout.build(layout, keys.toList(), REF_H, widthPx).saveToFile(file)
+            ControlSettings.controlLayout.save(file.name)
+            ControlManager.refresh()
+            "Kaydedildi. Oyunda bu düzen kullanılacak."
+        } catch (e: Exception) {
+            "Oyuna uygulanamadı: " + (e.message ?: e.toString())
+        }
+    }
+
     fun listLayouts(): List<String> {
-        val d = File(gameDir(), "controlmap")
-        d.mkdirs()
-        val n = (d.listFiles() ?: emptyArray()).filter { it.isFile && it.name.endsWith(".json") }
+        val n = (layoutDir().listFiles() ?: emptyArray()).filter { it.isFile && it.name.endsWith(".json") }
             .map { it.name.removeSuffix(".json") }.toMutableList()
         if (!n.contains(layout)) n.add(layout)
         return n.sorted()
@@ -349,19 +357,9 @@ class AppState(val ctx: Context) {
 
     /** Duzeni dosyadan yukler. Basariliysa true. */
     fun loadLayout(name: String): Boolean {
-        val f = File(gameDir(), "controlmap/" + safe(name) + ".json")
+        val f = layoutFile(name)
         if (!f.exists()) return false
-        val txt = f.readText()
-        val list = parseKeys(txt) ?: return false
-        if (!txt.trimStart().startsWith("[")) {
-            // baska launcher'dan gelen dosya: ozgun kopyasini sakla, dosyayi Capy bicimine cevir
-            try {
-                val bak = File(f.parentFile, safe(name) + ".orijinal.txt")
-                if (!bak.exists()) bak.writeText(txt)
-                f.writeText(keysJson(list))
-            } catch (e: Exception) {
-            }
-        }
+        val list = parseKeys(f.readText()) ?: return false
         keys.clear()
         keys.addAll(list)
         layout = name
@@ -378,13 +376,18 @@ class AppState(val ctx: Context) {
 
     fun deleteLayout(name: String) {
         if (name == "default") return
-        File(gameDir(), "controlmap/" + safe(name) + ".json").delete()
+        layoutFile(name).delete()
+        File(PathManager.DIR_CONTROL_LAYOUTS, "capy_" + safe(name) + ".json").delete()
+        ControlManager.refresh()
         if (layout == name) {
-            if (!loadLayout("default")) resetKeys()
+            if (!loadLayout("default")) {
+                layout = "default"
+                resetKeys()
+            }
         }
     }
 
-    /** Secilen dosyayi controlmap klasorune kopyalar ve yukler. Mesaj dondurur. */
+    /** Secilen dosyayi (Capy veya Pojav/Mojo duzeni) iceri alir. Mesaj dondurur. */
     fun importLayout(uri: Uri): String {
         var name = "ice_aktarilan.json"
         ctx.contentResolver.query(uri, null, null, null, null)?.use { c ->
@@ -395,8 +398,7 @@ class AppState(val ctx: Context) {
             ?: return "Dosya okunamadı"
         val list = parseKeys(text) ?: return "Bu dosyayı anlayamadım (JSON kontrol düzeni değil)"
         val base = safe(name.removeSuffix(".json")).ifBlank { "ice_aktarilan" }
-        File(gameDir(), "controlmap").mkdirs()
-        File(gameDir(), "controlmap/" + base + ".json").writeText(keysJson(list))
+        layoutFile(base).writeText(keysJson(list))
         loadLayout(base)
         return base + ": " + list.size + " tuş yüklendi"
     }
@@ -606,26 +608,6 @@ class AppState(val ctx: Context) {
         return try { expr() } catch (x: Exception) { 0f }
     }
 
-    /** Klasorler onceden olusturulmaz: mods, resourcepacks vb. oyun acilinca veya dosya inince olusur. */
-    fun ensureDirs() {
-        try {
-            val d = File(gameDir(), "controlmap")
-            d.mkdirs()
-            val df = File(d, "default.json")
-            if (!df.exists() || sp.getInt("defv", 0) < 18) {
-                df.writeText(keysJson(defaultKeys()))   // v16: kucuk Pojav tuslari
-                if (layout == "default") {
-                    keys.clear()
-                    keys.addAll(defaultKeys())
-                    sp.edit().putString("keys2", keysJson(keys.toList())).apply()
-                }
-                sp.edit().putInt("defv", 18).apply()
-            }
-            if (layout != "default" && !File(d, safe(layout) + ".json").exists()) layout = "default"
-        } catch (e: Exception) {
-        }
-    }
-
     /** Pencere yuksekligi (tuval birimi) degisince alt yarıdaki tuslari kaydirir: alt kenar bosluklari korunur. */
     fun adaptRefH(newH: Float) {
         val old = REF_H
@@ -647,11 +629,35 @@ class AppState(val ctx: Context) {
         saveKeys()
     }
 
+    // ---------- Dosyalar ----------
     fun gameDir(): File = ctx.getExternalFilesDir(null) ?: ctx.filesDir
+
+    /** Eski surumlerin actigi fazladan klasorleri (controlmap, skins, instances) gizli klasore tasir. */
+    private fun cleanupOldFolders() {
+        try {
+            val ext = ctx.getExternalFilesDir(null) ?: return
+            val controlmap = File(ext, "controlmap")
+            if (controlmap.isDirectory) {
+                var ok = true
+                controlmap.listFiles()?.filter { it.isFile }?.forEach { f ->
+                    val target = File(layoutDir(), f.name)
+                    if (!target.exists()) ok = runCatching { f.copyTo(target) }.isSuccess && ok
+                }
+                if (ok) controlmap.deleteRecursively()
+            }
+            val skins = File(ext, "skins")
+            if (skins.isDirectory && runCatching { skins.copyRecursively(File(ctx.filesDir, "capy_old_skins"), overwrite = true) }.getOrDefault(false)) {
+                skins.deleteRecursively()
+            }
+            val old = File(ext, "instances")
+            if (old.isDirectory && old.walk().none { it.isFile }) old.deleteRecursively()
+        } catch (e: Exception) {
+        }
+    }
 
     fun safe(s: String) = s.replace(Regex("[^A-Za-z0-9._ -]"), "_")
 
-    /** Secilen dosyayi instance klasorune kopyalar. Gercekten calisir. */
+    /** Secilen dosyayi instance klasorune kopyalar. */
     fun importFile(uri: Uri, sub: String): String {
         var name = "dosya"
         ctx.contentResolver.query(uri, null, null, null, null)?.use { c ->

@@ -100,7 +100,7 @@ fun NetIcon(url: String, size: Int) {
             Modifier.size(size.dp).clip(RoundedCornerShape(12.dp)),
             contentScale = ContentScale.Crop
         )
-    } else InstSquare(size)
+    } else Box(Modifier.size(size.dp).clip(RoundedCornerShape(12.dp)).background(Color(0xFF3A2A1B)))
 }
 
 fun loaderName(x: String): String = when (x) {
@@ -351,7 +351,7 @@ fun ModsScreen(st: AppState, nav: Nav) {
                     Text("Instance'a da kur: " + cur.name, color = C.cream, fontSize = 11.sp, maxLines = 2, modifier = Modifier.weight(1f))
                 }
                 CapyBtn("Dosyadan kur", Modifier.fillMaxWidth(), fontSize = 13) { picker.launch(arrayOf("*/*")) }
-                CapyBtn("Klasör", Modifier.fillMaxWidth(), fontSize = 13) { openGameDir(ctx, st) }
+                CapyBtn("Dosyalarım", Modifier.fillMaxWidth(), fontSize = 13) { nav.go("files") }
             }
         }
     }
@@ -568,146 +568,6 @@ fun ModsScreen(st: AppState, nav: Nav) {
             },
             confirmButton = { CapyBtn("Kapat", primary = true) { detailHit = null } }
         )
-    }
-}
-
-// ---------------- AYARLAR ----------------
-@Composable
-fun SettingToggle(st: AppState, key: String, label: String, def: Boolean, desc: String = "") {
-    var v by remember { mutableStateOf(st.getB(key, def)) }
-    Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Color(0x0DFFFFFF)).padding(horizontal = 14.dp, vertical = 6.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Column(Modifier.weight(1f)) {
-            Text(label, color = C.cream, fontSize = 15.sp, fontWeight = FontWeight.Bold)
-            if (desc.isNotBlank()) Text(desc, color = C.mute, fontSize = 11.sp)
-        }
-        Switch(
-            checked = v,
-            onCheckedChange = { v = it; st.setB(key, it) },
-            colors = SwitchDefaults.colors(
-                checkedThumbColor = Color(0xFF2A1A08), checkedTrackColor = C.gold,
-                uncheckedThumbColor = C.mute, uncheckedTrackColor = Color(0xFF3A2A1B),
-                uncheckedBorderColor = Color(0xFF5A4029)
-            )
-        )
-    }
-}
-
-@Composable
-fun SettingSlider(st: AppState, key: String, label: String, from: Float, to: Float, def: Float, unit: String, desc: String = "") {
-    var v by remember { mutableStateOf(st.getF(key, def).coerceIn(from, to)) }
-    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Color(0x0DFFFFFF)).padding(horizontal = 14.dp, vertical = 8.dp)) {
-        Row {
-            Text(label, color = C.cream, fontSize = 15.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-            Text("${v.roundToInt()} $unit", color = C.gold2, fontSize = 14.sp, fontWeight = FontWeight.ExtraBold)
-        }
-        if (desc.isNotBlank()) Text(desc, color = C.mute, fontSize = 11.sp)
-        Slider(
-            value = v,
-            onValueChange = { v = it },
-            onValueChangeFinished = { st.setF(key, v) },
-            valueRange = from..to,
-            colors = SliderDefaults.colors(thumbColor = C.gold, activeTrackColor = C.gold, inactiveTrackColor = Color(0xFF3A2A1B))
-        )
-    }
-}
-
-@Composable
-fun SettingSelect(st: AppState, key: String, label: String, opts: List<String>, def: String, desc: String = "") {
-    var v by remember { mutableStateOf(st.getS(key, def)) }
-    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Color(0x0DFFFFFF)).padding(horizontal = 14.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Text(label, color = C.cream, fontSize = 15.sp, fontWeight = FontWeight.Bold)
-        if (desc.isNotBlank()) Text(desc, color = C.mute, fontSize = 11.sp)
-        Select(v, opts, { v = it; st.setS(key, it) })
-    }
-}
-
-@Composable
-fun SettingText(st: AppState, key: String, label: String, def: String, hint: String, desc: String = "") {
-    var v by remember { mutableStateOf(st.getS(key, def)) }
-    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Color(0x0DFFFFFF)).padding(horizontal = 14.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Text(label, color = C.cream, fontSize = 15.sp, fontWeight = FontWeight.Bold)
-        if (desc.isNotBlank()) Text(desc, color = C.mute, fontSize = 11.sp)
-        CapyField(v, { v = it; st.setS(key, it) }, hint, Modifier.fillMaxWidth())
-    }
-}
-
-@Composable
-fun SettingsScreen(st: AppState, nav: Nav) {
-    val cats = listOf("Video ve görüntü", "Kontrol özelleştirmesi", "Java ayarları", "Çeşitli ayarlar", "Deneysel ayarlar")
-    var cat by remember { mutableStateOf(cats[0]) }
-    Shell("", "Ayarlar", "Launcher ayarları", true, nav, st) {
-        Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Column(Modifier.width(210.dp).fillMaxHeight().card(18).padding(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                for (c in cats) {
-                    val on = c == cat
-                    Text(
-                        c, color = if (on) C.gold2 else C.cream, fontSize = 15.sp, fontWeight = FontWeight.Bold,
-                        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
-                            .background(if (on) C.gold.copy(alpha = 0.16f) else Color.Transparent)
-                            .clickable { cat = c }.padding(horizontal = 12.dp, vertical = 12.dp)
-                    )
-                }
-            }
-            val setScroll = rememberScrollState()
-            Column(
-                Modifier.weight(1f).fillMaxHeight().card(18).vScrollbar(setScroll).verticalScroll(setScroll).padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                Text("Ayarlar kaydediliyor. Oyun çekirdeği gelince uygulanacak.", color = C.mute, fontSize = 12.sp)
-                when (cat) {
-                    "Çeşitli ayarlar" -> {
-                        SettingToggle(st, "anim", "Launcher animasyonları", true, "Sayfa geçişlerinde kayma efekti.")
-                        SettingToggle(st, "check_hash", "Dosya doğrulaması", true, "İndirilen oyun dosyalarının doğruluğunu kontrol eder.")
-                        SettingToggle(st, "save_log", "Oyun günlüğünü kaydet", true, "Oyun kayıtlarını logs klasörüne yazar.")
-                        SettingToggle(st, "confirm_exit", "Çıkarken sor", false, "Launcher'dan çıkmadan önce onay ister.")
-                        SettingToggle(st, "force_en", "Dili İngilizce'ye zorla", false, "Oyunu her zaman İngilizce açar.")
-                    }
-                    "Video ve görüntü" -> {
-                        SettingSelect(st, "renderer", "Renderer", listOf("LTW", "Zink", "Vulkan"), "LTW", "Oyunu ekrana çizen motor. Sorun olursa değiştir.")
-                        SettingSlider(st, "res_scale", "Çözünürlük ölçeği", 25f, 100f, 100f, "%", "Düşürürsen FPS artar, görüntü bulanıklaşır.")
-                        SettingToggle(st, "ignore_notch", "Çentiği yoksay", true, "Oyun ekranın tamamını kullanır.")
-                        SettingToggle(st, "sustained_perf", "Sürekli performans modu", false, "Cihaz ısınınca yavaşlamasını azaltır.")
-                        SettingToggle(st, "alt_surface", "Alternatif yüzey", false, "Siyah ekran veya takılma olursa dene.")
-                    }
-                    "Kontrol özelleştirmesi" -> {
-                        SettingToggle(st, "no_gestures", "Hareketleri devre dışı bırak", false, "Kaydırma ve çift dokunma hareketlerini kapatır.")
-                        SettingToggle(st, "no_double_tap", "El değiştirmek için çift dokunmayı devre dışı bırak", false, "Çift dokununca eşya eline geçmez.")
-                        SettingSlider(st, "long_press", "Uzun basma tetiklenme gecikmesi", 100f, 1000f, 300f, "ms", "Uzun basmanın kaç ms sonra sayılacağı.")
-                        SettingSlider(st, "btn_size", "Düğmelerin ölçeklemesini ayarla", 25f, 300f, 100f, "%", "Tüm ekran tuşlarını birlikte büyütür veya küçültür.")
-                        SettingSlider(st, "btn_alpha", "Düğme saydamlığı", 0f, 100f, 100f, "%", "Tüm tuşların saydamlığı.")
-                        SettingToggle(st, "btn_caps", "Düğme etiketlerinde yalnızca büyük harfler kullan", false)
-                        SettingToggle(st, "vibrate", "Dokunuş titreşimi", true)
-                        Text("Sanal fare", color = C.gold2, fontSize = 14.sp, fontWeight = FontWeight.ExtraBold)
-                        SettingSlider(st, "mouse_scale", "İmleç ölçeklemesi", 25f, 300f, 100f, "%")
-                        SettingSlider(st, "touch_sens", "Fare hızı", 25f, 300f, 100f, "%", "Ekranı kaydırınca kameranın dönme hızı.")
-                        SettingToggle(st, "vmouse_start", "Sanal fare açık başlasın", false, "Oyun açılınca imleç ekranda görünür.")
-                    }
-                    "Java ayarları" -> {
-                        val ctxR = LocalContext.current
-                        val totalMb = remember {
-                            val mi = android.app.ActivityManager.MemoryInfo()
-                            (ctxR.getSystemService(android.content.Context.ACTIVITY_SERVICE) as android.app.ActivityManager).getMemoryInfo(mi)
-                            (mi.totalMem / 1048576L).toInt()
-                        }
-                        val maxRam = (((totalMb * 0.8f) / 256f).toInt() * 256).coerceAtLeast(1024)
-                        val recRam = (((totalMb * 0.45f) / 256f).roundToInt() * 256).coerceIn(1024, maxRam)
-                        SettingSlider(
-                            st, "ram2", "Ayrılan RAM", 512f, maxRam.toFloat(), recRam.toFloat(), "MB",
-                            "Cihazında " + totalMb + " MB RAM var. En dengeli: " + recRam + " MB. En fazla " + maxRam + " MB verebilirsin; fazlası oyunu kapatabilir."
-                        )
-                        SettingSelect(st, "java", "Java sürümü", listOf("Otomatik", "Java 8", "Java 17", "Java 21"), "Otomatik", "Otomatik: oyun sürümüne göre seçilir.")
-                        SettingText(st, "jvm_args", "Java argümanları", "", "-Xss1M", "İleri düzey. Boş bırakabilirsin.")
-                    }
-                    else -> {
-                        SettingToggle(st, "skip_compat", "Uyumluluk kontrolünü kapat", false, "Uyumsuz sürümleri de kurmana izin verir.")
-                        SettingToggle(st, "dev_mode", "Geliştirici modu", false)
-                    }
-                }
-            }
-        }
     }
 }
 
@@ -970,6 +830,7 @@ fun ControlScreen(st: AppState, nav: Nav) {
     var menuOpen by remember { mutableStateOf(false) }
     var newName by remember { mutableStateOf("") }
     var tick by remember { mutableStateOf(0) }
+    val saveScope = androidx.compose.runtime.rememberCoroutineScope()
     BackHandler { menuOpen = true }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
@@ -1176,8 +1037,10 @@ fun ControlScreen(st: AppState, nav: Nav) {
                         onClick = {
                             menuOpen = false
                             st.saveKeys()
-                            toast(ctx, "Kaydedildi: controlmap/" + st.layout + ".json")
-                            nav.home()
+                            saveScope.launch {
+                                toast(ctx, st.applyLayoutToGame())
+                                nav.home()
+                            }
                         }
                     )
                     DropdownMenuItem(
@@ -1226,7 +1089,7 @@ fun ControlScreen(st: AppState, nav: Nav) {
             title = { Text("Kontrol düzenleri", color = C.cream, fontWeight = FontWeight.ExtraBold) },
             text = {
                 Column(Modifier.heightIn(max = 300.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Dosyalar: Capy Launcher > controlmap", color = C.mute, fontSize = 12.sp)
+                    Text("\"Kaydet ve çık\" deyince seçili düzen oyunda kullanılır.", color = C.mute, fontSize = 12.sp)
                     for (n in st.listLayouts()) {
                         val on = n == st.layout
                         Row(
@@ -1262,183 +1125,3 @@ fun ControlScreen(st: AppState, nav: Nav) {
     }
 }
 
-// ---------------- HESAPLAR ----------------
-@Composable
-fun AccountsScreen(st: AppState, nav: Nav) {
-    var step by remember { mutableStateOf(0) }
-    var name by remember { mutableStateOf("") }
-    val okChars = name.all { it.isLetterOrDigit() && it.code < 128 || it == '_' }
-    val ok = name.length in 3..16 && okChars
-    val dup = st.accounts.any { it.equals(name, ignoreCase = true) }
-    val ctx = LocalContext.current
-    var skinFor by remember { mutableStateOf<String?>(null) }
-    val skinPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
-        val who = skinFor
-        if (uri != null && who != null) {
-            val msg = try { st.setSkin(who, uri) } catch (e: Exception) { "Hata: " + e.message }
-            toast(ctx, msg)
-        }
-        skinFor = null
-    }
-    Shell("", "Hesaplar", "Oyuncu hesapların", true, nav, st) {
-        Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Column(
-                Modifier.weight(1f).fillMaxHeight().card(18).verticalScroll(rememberScrollState()).padding(12.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                if (st.accounts.isEmpty()) Text("Henüz hesap yok. Sağdan ekle.", color = C.mute, fontSize = 14.sp)
-                for (a in st.accounts.toList()) {
-                    val used = a == st.account
-                    Row(
-                        Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
-                            .background(if (used) C.gold.copy(alpha = 0.12f) else Color(0x0DFFFFFF))
-                            .border(if (used) 2.dp else 0.dp, if (used) C.gold else Color.Transparent, RoundedCornerShape(12.dp))
-                            .clickable { st.useAccount(a) }.padding(12.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        val hb = remember(a, st.skinTick) { if (st.hasSkin(a)) st.skinHead(a) else null }
-                        if (hb != null) {
-                            Image(
-                                hb.asImageBitmap(), null,
-                                Modifier.size(54.dp).clip(RoundedCornerShape(8.dp)),
-                                contentScale = ContentScale.Crop, filterQuality = androidx.compose.ui.graphics.FilterQuality.None
-                            )
-                        } else {
-                            Image(
-                                painterResource(com.movtery.zalithlauncher.R.drawable.capy_head), null,
-                                Modifier.size(54.dp).clip(RoundedCornerShape(10.dp)), contentScale = ContentScale.Crop
-                            )
-                        }
-                        Spacer(Modifier.width(14.dp))
-                        Column(Modifier.weight(1f)) {
-                            Text(a, color = C.cream, fontSize = 19.sp, fontWeight = FontWeight.ExtraBold)
-                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Chip("Cracked", Color(0xFF9A9A9A))
-                                if (hb != null) Text("Özel skin var", color = C.mute, fontSize = 11.sp)
-                            }
-                        }
-                        if (used) Chip("Kullanılıyor", C.sage)
-                        Spacer(Modifier.width(8.dp))
-                        CapyBtn(if (hb != null) "Skin ✓" else "Skin", fontSize = 13) { skinFor = a }
-                        Spacer(Modifier.width(6.dp))
-                        CapyBtn("Sil", fontSize = 13) { st.removeAccount(a) }
-                    }
-                }
-            }
-            Column(Modifier.width(250.dp).fillMaxHeight().card(18).padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Hesap ekle", color = C.gold2, fontSize = 16.sp, fontWeight = FontWeight.ExtraBold)
-                CapyBtn("Microsoft hesabı", Modifier.fillMaxWidth(), primary = true, fontSize = 15) { step = 3 }
-                CapyBtn("Çevrimdışı hesap", Modifier.fillMaxWidth(), fontSize = 15) {
-                    name = ""
-                    step = 2
-                }
-                Text("Çevrimdışı hesap sadece yerel oyunda ve çevrimdışı sunucularda geçer.", color = C.mute, fontSize = 11.sp)
-                Text("Skin: hesabın satırındaki \"Skin\" düğmesiyle 64x64 PNG seç. Her hesabın kendi skini olur ve sadece tek oyunculu dünyada görünür. Oyun çekirdeği gelince çalışır.", color = C.mute, fontSize = 11.sp)
-            }
-        }
-    }
-    val sf = skinFor
-    if (sf != null) {
-        AlertDialog(
-            onDismissRequest = { skinFor = null },
-            containerColor = Color(0xFF2D2016),
-            title = { Text("Skin: " + sf, color = C.cream, fontWeight = FontWeight.ExtraBold) },
-            text = {
-                Text(
-                    "Bu hesaba özel bir skin (64x64 PNG) seçebilirsin. Sadece bu isme ait olur ve sadece tek oyunculu dünyada görünür.",
-                    color = C.cream, fontSize = 14.sp
-                )
-            },
-            confirmButton = { CapyBtn("PNG seç", primary = true) { skinPicker.launch("image/*") } },
-            dismissButton = {
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    if (st.hasSkin(sf)) CapyBtn("Skini kaldır") { st.clearSkin(sf); skinFor = null }
-                    CapyBtn("Kapat") { skinFor = null }
-                }
-            }
-        )
-    }
-    if (step == 2) {
-        AlertDialog(
-            onDismissRequest = { step = 0 },
-            containerColor = Color(0xFF2D2016),
-            title = { Text("Çevrimdışı hesap", color = C.cream, fontWeight = FontWeight.ExtraBold) },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Image(
-                            painterResource(com.movtery.zalithlauncher.R.drawable.capy_head), null,
-                            Modifier.size(48.dp).clip(RoundedCornerShape(12.dp)), contentScale = ContentScale.Crop
-                        )
-                        Spacer(Modifier.width(12.dp))
-                        Text(name.ifBlank { "Oyuncu adı" }, color = if (name.isBlank()) C.mute else C.cream, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold)
-                    }
-                    CapyField(name, { name = it.filter { c -> c != ' ' }.take(16) }, "Oyuncu adı", Modifier.fillMaxWidth())
-                    val msg = when {
-                        name.isEmpty() -> "3-16 karakter: harf, rakam veya _"
-                        name.length < 3 -> "En az 3 karakter olmalı"
-                        !okChars -> "Sadece harf (a-z), rakam ve _ kullan"
-                        dup -> "Bu isimde hesap zaten var"
-                        else -> "✓ Uygun"
-                    }
-                    Text(msg, color = if (msg.startsWith("✓")) C.sage else C.mute, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                }
-            },
-            confirmButton = {
-                CapyBtn("Ekle", primary = true, enabled = ok && !dup) {
-                    st.addAccount(name)
-                    step = 0
-                }
-            },
-            dismissButton = { CapyBtn("İptal") { step = 0 } }
-        )
-    }
-    if (step == 3) {
-        AlertDialog(
-            onDismissRequest = { step = 0 },
-            containerColor = Color(0xFF2D2016),
-            title = { Text("Microsoft girişi", color = C.cream, fontWeight = FontWeight.ExtraBold) },
-            text = {
-                Text(
-                    "Krtlx_15 Microsoft girişleri için izin alamadı, o yüzden cracked kullan.",
-                    color = C.cream, fontSize = 16.sp, fontWeight = FontWeight.Bold
-                )
-            },
-            confirmButton = { CapyBtn("Tamam", primary = true) { step = 0 } }
-        )
-    }
-}
-
-// ---------------- BILGI ----------------
-@Composable
-fun InfoScreen(st: AppState, nav: Nav) {
-    val items = listOf(
-        Triple("🦫", "Capy Launcher", "Android için Minecraft Java Edition başlatıcısı. Sürüm 2.3."),
-        Triple("⚙", "Durum", "Arayüz hazır. Minecraft'ı çalıştıran çekirdek henüz eklenmedi."),
-        Triple("📦", "Instance", "Her instance kendi klasöründe durur. Ana ekrandan seçip düzenleyebilirsin."),
-        Triple("🧩", "Modlar", "Modrinth'ten mod, kaynak paketi ve shader indir. Sürüm ve platformu sen seçersin."),
-        Triple("🎮", "Kontroller", "Pojav ve Mojo düzenlerini içe aktar. Tuşların rengini, köşesini ve atamasını değiştir."),
-        Triple("👤", "Hesaplar", "Çevrimdışı hesap ekle, her hesaba kendi skinini ver.")
-    )
-    Shell("info", "Bilgi", "Capy Launcher hakkında", false, nav, st) {
-        Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            for (row in items.chunked(3)) {
-                Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    for ((ic, t, d) in row) {
-                        Column(
-                            Modifier.weight(1f).fillMaxHeight().card(18).padding(16.dp),
-                            verticalArrangement = Arrangement.Center,
-                            horizontalAlignment = Alignment.CenterHorizontally
-                        ) {
-                            Text(ic, fontSize = 30.sp)
-                            Spacer(Modifier.height(6.dp))
-                            Text(t, color = C.gold2, fontSize = 17.sp, fontWeight = FontWeight.ExtraBold, textAlign = TextAlign.Center)
-                            Spacer(Modifier.height(4.dp))
-                            Text(d, color = C.cream, fontSize = 13.sp, textAlign = TextAlign.Center)
-                        }
-                    }
-                }
-            }
-        }
-    }
-}

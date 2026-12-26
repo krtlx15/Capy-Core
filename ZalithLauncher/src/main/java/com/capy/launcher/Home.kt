@@ -1,7 +1,5 @@
 package com.capy.launcher
 
-import android.content.Intent
-import android.provider.DocumentsContract
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.animateFloatAsState
@@ -65,29 +63,6 @@ fun toast(ctx: android.content.Context, msg: String) {
     Toast.makeText(ctx, msg, Toast.LENGTH_LONG).show()
 }
 
-fun openGameDir(ctx: android.content.Context, st: AppState) {
-    try {
-        st.ensureDirs()
-        val uri = DocumentsContract.buildDocumentUri(ctx.packageName + ".document.provider", com.movtery.zalithlauncher.game.path.getGameHome())
-        val i = Intent(Intent.ACTION_VIEW)
-        i.setDataAndType(uri, "vnd.android.document/directory")
-        i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_GRANT_READ_URI_PERMISSION)
-        ctx.startActivity(i)
-    } catch (e: Exception) {
-        toast(ctx, "Dosya yöneticisi açılamadı. Klasör: " + st.gameDir().absolutePath)
-    }
-}
-
-@Composable
-fun InstSquare(size: Int = 36) {
-    Box(
-        Modifier
-            .size(size.dp)
-            .clip(RoundedCornerShape(10.dp))
-            .background(Brush.verticalGradient(listOf(Color(0xFF7BBF5A), Color(0xFF4F8A37))))
-    )
-}
-
 @Composable
 fun Tile(title: String, desc: String, emoji: String, chip: String?, modifier: Modifier, onClick: (() -> Unit)?) {
     Box(
@@ -111,7 +86,6 @@ fun Tile(title: String, desc: String, emoji: String, chip: String?, modifier: Mo
 
 @Composable
 fun HomeScreen(st: AppState, nav: Nav) {
-    val ctx = LocalContext.current
     var open by remember { mutableStateOf(false) }
     val rot by animateFloatAsState(if (open) 180f else 0f, tween(300), label = "rot")
     val cur = st.cur()
@@ -143,7 +117,7 @@ fun HomeScreen(st: AppState, nav: Nav) {
                             Modifier.card(18).padding(horizontal = 12.dp, vertical = 8.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            InstSquare(42)
+                            LoaderIcon(cur.loader, 42)
                             Spacer(Modifier.width(8.dp))
                             Column(Modifier.width(170.dp)) {
                                 Text(cur.name, color = C.cream, fontSize = 17.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1)
@@ -191,118 +165,15 @@ fun HomeScreen(st: AppState, nav: Nav) {
             Row(Modifier.fillMaxWidth().weight(0.64f), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Tile("Kontrol Şeması", "Tuşlarını ekrana yerleştir", "🎮", null, Modifier.weight(1f).fillMaxHeight()) { nav.go("control") }
                 Tile("Launcher Mesajı", "Duyurular burada görünecek", "✉", "Yakında", Modifier.weight(1f).fillMaxHeight(), null)
-                Tile("Oyun klasörünü aç", "Dosya yöneticisinde açılır", "📁", null, Modifier.weight(1f).fillMaxHeight()) { openGameDir(ctx, st) }
+                Tile("Dosyalarım", "Modlar, dünyalar, görseller", "📁", null, Modifier.weight(1f).fillMaxHeight()) { nav.go("files") }
             }
         }
-    }
-}
-
-@Composable
-fun InstanceScreen(st: AppState, nav: Nav) {
-    val ctx = LocalContext.current
-    val c = st.cur()
-    var name by remember(st.selected) { mutableStateOf(c.name) }
-    var jvm by remember(st.selected) { mutableStateOf(c.jvm) }
-    var java by remember(st.selected) { mutableStateOf(c.java) }
-    var rend by remember(st.selected) { mutableStateOf(c.renderer) }
-    var ctrl by remember(st.selected) { mutableStateOf(c.controls) }
-    var dlgV by remember { mutableStateOf(false) }
-    var dlgC by remember { mutableStateOf(false) }
-    Shell("", "Instance ayarları", c.name, true, nav, st) {
-        Column(
-            Modifier.fillMaxSize().card(22).verticalScroll(rememberScrollState()).padding(20.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                InstSquare(58)
-                Spacer(Modifier.width(14.dp))
-                Column {
-                    Label("Instance ayarları")
-                    Text(c.name, color = C.cream, fontSize = 24.sp, fontWeight = FontWeight.ExtraBold)
-                }
-            }
-            Label("İsim")
-            CapyField(name, { name = it }, "Instance adı", Modifier.fillMaxWidth())
-            Label("Sürüm")
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                CapyField(c.version, {}, "", Modifier.weight(1f))
-                Spacer(Modifier.width(8.dp))
-                CapyBtn("Seç", Modifier.width(90.dp)) { dlgV = true }
-            }
-            Label("Varsayılan kontroller")
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                CapyField(ctrl, {}, "", Modifier.weight(1f))
-                Spacer(Modifier.width(8.dp))
-                CapyBtn("Seç", Modifier.width(90.dp)) { dlgC = true }
-            }
-            Label("JVM değişkenleri")
-            CapyField(jvm, { jvm = it }, "(Genel varsayılanı kullan)", Modifier.fillMaxWidth())
-            Label("Java Runtime")
-            Select(java, listOf("Otomatik", "Java 8", "Java 17", "Java 21"), { java = it })
-            Label("Renderer (oyunu çizen motor)")
-            Select(rend, listOf("LTW", "Zink", "Vulkan"), { rend = it })
-            Spacer(Modifier.height(4.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                CapyBtn("Kaydet", Modifier.weight(1f), primary = true) {
-                    st.updateCurrent(c.copy(name = name.ifBlank { c.name }, jvm = jvm, java = java, renderer = rend, controls = ctrl))
-                    toast(ctx, "Kaydedildi")
-                    nav.back()
-                }
-                CapyBtn("Sil", Modifier.weight(1f)) {
-                    if (st.deleteCurrent()) {
-                        toast(ctx, "Instance silindi")
-                        nav.home()
-                    } else toast(ctx, "Son instance silinemez")
-                }
-            }
-        }
-    }
-    if (dlgV) {
-        AlertDialog(
-            onDismissRequest = { dlgV = false },
-            containerColor = Color(0xFF2D2016),
-            title = { Text("Sürüm seç", color = C.cream, fontWeight = FontWeight.ExtraBold) },
-            text = {
-                Column {
-                    Text("✓  " + c.version + "  (kurulu)", color = C.gold2, fontWeight = FontWeight.Bold)
-                    Spacer(Modifier.height(8.dp))
-                    Text("Başka sürüm için Yeni instance oluştur.", color = C.mute, fontSize = 13.sp)
-                }
-            },
-            confirmButton = { CapyBtn("Tamam", primary = true) { dlgV = false } }
-        )
-    }
-    if (dlgC) {
-        AlertDialog(
-            onDismissRequest = { dlgC = false },
-            containerColor = Color(0xFF2D2016),
-            title = { Text("Kontrol dosyası seç", color = C.cream, fontWeight = FontWeight.ExtraBold) },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    for (n in st.listLayouts()) {
-                        val on = ctrl == n + ".json"
-                        Row(
-                            Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp))
-                                .background(if (on) C.gold.copy(alpha = 0.15f) else Color(0xFF1C130C))
-                                .clickable { ctrl = n + ".json" }.padding(12.dp)
-                        ) {
-                            Text((if (on) "✓  " else "    ") + n + ".json", color = if (on) C.gold2 else C.cream, fontWeight = FontWeight.Bold)
-                        }
-                    }
-                    CapyBtn("Düzenleyiciyi aç") {
-                        dlgC = false
-                        nav.go("control")
-                    }
-                }
-            },
-            confirmButton = { CapyBtn("Tamam", primary = true) { dlgC = false } }
-        )
     }
 }
 
 @Composable
 fun LoaderIcon(name: String, size: Int) {
-    val shape = RoundedCornerShape((size / 4).dp)
+    val shape = RoundedCornerShape((size / 6).dp)
     val res = when (name) {
         "Vanilla" -> com.movtery.zalithlauncher.R.drawable.loader_vanilla
         "OptiFine" -> com.movtery.zalithlauncher.R.drawable.loader_optifine
@@ -438,13 +309,9 @@ fun NewInstanceScreen(st: AppState, nav: Nav) {
                     CapyField(iname, { iname = it.take(24) }, l + " " + ver, Modifier.fillMaxWidth())
                     Spacer(Modifier.weight(1f))
                     CapyBtn("Kur", Modifier.fillMaxWidth(), primary = true, enabled = ver.isNotBlank() && !CapyInstall.busy(), fontSize = 16) {
-                        if (l == "OptiFine") {
-                            toast(ctx, "OptiFine kurulumu henüz yok. Vanilla veya Fabric seç.")
-                        } else {
-                            CapyInstall.start(ctx, iname.ifBlank { l + " " + ver }, ver, l)
-                        }
+                        CapyInstall.start(ctx, iname.ifBlank { l + " " + ver }, ver, l)
                     }
-                    CapyBtn("Kur ve oyna", Modifier.fillMaxWidth(), enabled = ver.isNotBlank() && !CapyInstall.busy() && l != "OptiFine", fontSize = 15) {
+                    CapyBtn("Kur ve oyna", Modifier.fillMaxWidth(), enabled = ver.isNotBlank() && !CapyInstall.busy(), fontSize = 15) {
                         CapyInstall.start(ctx, iname.ifBlank { l + " " + ver }, ver, l, play = true)
                     }
                     CapyBtn("Geri", Modifier.fillMaxWidth(), fontSize = 14) { loader = null }

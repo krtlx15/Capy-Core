@@ -255,6 +255,8 @@ android {
         }
         debug {
             isMinifyEnabled = false
+            // Capy: hata ayiklama modu arayuzu cok yavaslatir
+            isDebuggable = false
             applicationIdSuffix = ".debug"
             versionNameSuffix = "-debug"
             signingConfig = signingConfigs.getByName("debugBuild")
