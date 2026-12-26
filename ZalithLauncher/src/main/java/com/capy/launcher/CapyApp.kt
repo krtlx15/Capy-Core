@@ -32,6 +32,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -76,6 +77,16 @@ fun CapyApp(st: AppState) {
             home = { if (stack != listOf("home")) { forward = false; stack = listOf("home") } },
             reset = { r -> forward = true; stack = listOf(r) }
         )
+    }
+    // kurulum basarisizsa ana menuye don ve kisa bir uyari goster
+    val installError = CapyInstall.error
+    val appContext = androidx.compose.ui.platform.LocalContext.current
+    LaunchedEffect(installError) {
+        if (installError != null) {
+            toast(appContext, installError)
+            CapyInstall.reset()
+            nav.home()
+        }
     }
     val pending = CapyBridge.route
     LaunchedEffect(pending) {
@@ -185,10 +196,10 @@ fun Splash(st: AppState, nav: Nav) {
 fun Login(st: AppState, nav: Nav) {
     var msDialog by remember { mutableStateOf(false) }
     if (msDialog) MicrosoftDialog { msDialog = false }
-    Box(Modifier.fillMaxSize().background(Color(0xFF140D08)), contentAlignment = Alignment.TopCenter) {
+    Box(Modifier.fillMaxSize().background(Color(0xFF140D08)), contentAlignment = Alignment.Center) {
         SceneBg(0.4f, 4)
         Column(
-            Modifier.padding(top = 12.dp).width(420.dp).card(22)
+            Modifier.imePadding().padding(vertical = 8.dp).width(420.dp).card(22)
                 .verticalScroll(rememberScrollState()).padding(18.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(10.dp)

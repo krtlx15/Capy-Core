@@ -66,6 +66,7 @@ import com.movtery.zalithlauncher.game.renderer.Renderers
 import com.movtery.zalithlauncher.game.version.installed.VersionsManager
 import com.movtery.zalithlauncher.setting.ControlSettings
 import com.movtery.zalithlauncher.setting.GameSettings
+import com.movtery.zalithlauncher.setting.GameUiSettings
 import com.movtery.zalithlauncher.setting.LauncherSettings
 import com.movtery.zalithlauncher.setting.RendererSettings
 import com.movtery.zalithlauncher.setting.enums.MouseControlMode
@@ -251,6 +252,7 @@ fun SettingsScreen(st: AppState, nav: Nav) {
                             ) { ControlSettings.mouseControlMode.save(MouseControlMode.valueOf(it)) }
                             SliderRow("Basılı tutma süresi", "", ControlSettings.mouseLongPressDelay.getValue(), 100, 1000, "ms") { ControlSettings.mouseLongPressDelay.save(it) }
                             SwitchRow("Dokunma hareketleri", "Dokun: koy/vur, basılı tut: kır.", ControlSettings.gestureControl.getValue()) { ControlSettings.gestureControl.save(it) }
+                            SwitchRow("Çift dokunuşla el değiştir", "Alttaki eşya çubuğunda iki kez dokun: eşya diğer eline geçer.", GameUiSettings.hotbarDoubleClick.getValue()) { GameUiSettings.hotbarDoubleClick.save(it) }
                             SwitchRow("Jiroskop", "Tableti çevirerek bakın.", ControlSettings.gyroscopeControl.getValue()) { ControlSettings.gyroscopeControl.save(it) }
                             SliderRow("Jiroskop hızı", "", ControlSettings.gyroscopeSensitivity.getValue(), 25, 300, "%") { ControlSettings.gyroscopeSensitivity.save(it) }
                             SwitchRow("Oyun kolu", "", ControlSettings.gamepadControl.getValue()) { ControlSettings.gamepadControl.save(it) }
@@ -681,6 +683,7 @@ fun InstanceScreen(st: AppState, nav: Nav) {
 @Composable
 fun InfoScreen(st: AppState, nav: Nav) {
     val ctx = LocalContext.current
+    var licences by remember { mutableStateOf(false) }
     Shell("info", "Bilgi", "Capy Launcher hakkında", false, nav, st) {
         Column(
             Modifier.fillMaxSize().card(18).verticalScroll(rememberScrollState()).padding(20.dp),
@@ -688,13 +691,24 @@ fun InfoScreen(st: AppState, nav: Nav) {
         ) {
             Text("🦫 Capy Launcher", color = C.gold2, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold)
             Text("Android için Minecraft Java Edition başlatıcısı.", color = C.cream, fontSize = 15.sp)
-            Text(
-                "Oyun çekirdeği Zalith Launcher 2 (© MovTery ve katkıda bulunanlar) ve PojavLauncher projelerine dayanır. " +
-                    "Capy Launcher değiştirilmiş bir sürümdür ve GPL-3.0 lisansıyla dağıtılır.",
-                color = C.cream, fontSize = 14.sp
-            )
+            Text("Capy Launcher açık kaynaklıdır ve GPL-3.0 lisansıyla dağıtılır.", color = C.cream, fontSize = 14.sp)
+            CapyBtn("Lisanslar ve emeği geçenler") { licences = true }
             CapyBtn("Kaynak kodu") { openUrl(ctx, "https://github.com/krtlx15/Capy-Core") }
             CapyBtn("GPL-3.0 lisansı") { openUrl(ctx, "https://www.gnu.org/licenses/gpl-3.0.txt") }
         }
     }
+    // GPL-3.0 geregi asil yazarlarin bildirimi korunur
+    if (licences) AlertDialog(
+        onDismissRequest = { licences = false },
+        containerColor = Color(0xFF2D2016),
+        title = { Text("Lisanslar", color = C.cream, fontWeight = FontWeight.ExtraBold) },
+        text = {
+            Text(
+                "Capy Launcher, Zalith Launcher 2'nin (© MovTery ve katkıda bulunanlar) değiştirilmiş bir sürümüdür. " +
+                    "Oyun başlatma kodunun bir kısmı PojavLauncher projesinden gelir.",
+                color = C.cream, fontSize = 14.sp
+            )
+        },
+        confirmButton = { CapyBtn("Kapat", primary = true) { licences = false } }
+    )
 }

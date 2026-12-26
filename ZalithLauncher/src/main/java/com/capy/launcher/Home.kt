@@ -87,6 +87,23 @@ fun Tile(title: String, desc: String, emoji: String, chip: String?, modifier: Mo
 @Composable
 fun HomeScreen(st: AppState, nav: Nav) {
     var open by remember { mutableStateOf(false) }
+    val ctx = LocalContext.current
+    // ilk acilista hazir bir Vanilla 1.21.11 kurulur
+    LaunchedEffect(Unit) {
+        kotlinx.coroutines.delay(1500)
+        if (!st.getB("default_done", false) && !CapyInstall.autoTried) {
+            val hasAny = withContext(Dispatchers.IO) {
+                java.io.File(com.movtery.zalithlauncher.game.path.getVersionsHome()).listFiles()
+                    ?.any { java.io.File(it, it.name + ".json").exists() } == true
+            }
+            if (hasAny) st.setB("default_done", true)
+            else if (!CapyInstall.busy() && CapyInstall.error == null) {
+                CapyInstall.autoTried = true
+                CapyInstall.start(ctx, "1.21.11", "1.21.11", "Vanilla")
+            }
+        }
+    }
+    val installing = CapyInstall.busy()
     val rot by animateFloatAsState(if (open) 180f else 0f, tween(300), label = "rot")
     val cur = st.cur()
     Shell("home", "Merhaba, kaşif!", "Bugün hangi dünyaya gidiyoruz?", false, nav, st) {
@@ -103,22 +120,29 @@ fun HomeScreen(st: AppState, nav: Nav) {
                     )
                 )
                 Column(Modifier.align(Alignment.CenterStart).offset(y = 46.dp).padding(26.dp)) {
-                    Chip("SEÇİLİ SÜRÜM")
+                    Chip(if (installing) "KURULUYOR…" else if (CapyInstall.error != null) "KURULAMADI" else "SEÇİLİ SÜRÜM")
                     Spacer(Modifier.height(6.dp))
-                    Text(cur.name, color = C.cream, fontSize = 38.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1)
+                    val title = if (st.instances.isEmpty() && (installing || CapyInstall.error != null)) CapyInstall.currentName else cur.name
+                    Text(title, color = C.cream, fontSize = 38.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1)
                     Text("Minecraft Java Edition", color = C.mute, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                     Spacer(Modifier.height(14.dp))
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        CapyBtn("▶  OYNA", Modifier.width(200.dp).height(58.dp), primary = true, fontSize = 22) {
-                            nav.go("loading")
+                        val none = st.instances.isEmpty()
+                        CapyBtn(
+                            if (!none) "▶  OYNA" else if (installing || CapyInstall.error != null) "Durumu gör" else "+  Kur",
+                            Modifier.width(200.dp).height(58.dp), primary = true, fontSize = if (none) 18 else 22
+                        ) {
+                            nav.go(if (none) "newinstance" else "loading")
                         }
                         Spacer(Modifier.width(12.dp))
                         Row(
                             Modifier.card(18).padding(horizontal = 12.dp, vertical = 8.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            LoaderIcon(cur.loader, 42)
-                            Spacer(Modifier.width(8.dp))
+                            if (st.instances.isNotEmpty()) {
+                                LoaderIcon(cur.loader, 42)
+                                Spacer(Modifier.width(8.dp))
+                            }
                             Column(Modifier.width(170.dp)) {
                                 Text(cur.name, color = C.cream, fontSize = 17.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1)
                                 Text("Seçili instance", color = C.mute, fontSize = 12.sp)
@@ -175,12 +199,12 @@ fun HomeScreen(st: AppState, nav: Nav) {
 fun LoaderIcon(name: String, size: Int) {
     val shape = RoundedCornerShape((size / 6).dp)
     val res = when (name) {
-        "Vanilla" -> com.movtery.zalithlauncher.R.drawable.loader_vanilla
+        "NeoForge" -> com.movtery.zalithlauncher.R.drawable.loader_neoforge
         "OptiFine" -> com.movtery.zalithlauncher.R.drawable.loader_optifine
         "Fabric" -> com.movtery.zalithlauncher.R.drawable.loader_fabric
         "Quilt" -> com.movtery.zalithlauncher.R.drawable.loader_quilt
         "Forge" -> com.movtery.zalithlauncher.R.drawable.loader_forge
-        else -> com.movtery.zalithlauncher.R.drawable.loader_neoforge
+        else -> com.movtery.zalithlauncher.R.drawable.loader_vanilla
     }
     androidx.compose.foundation.Image(
         painter = androidx.compose.ui.res.painterResource(res),
@@ -336,10 +360,13 @@ fun InstallPanel(nav: Nav) {
                 CapyBtn("Ana ekrana dön", Modifier.fillMaxWidth(), primary = true) { CapyInstall.reset(); nav.home() }
             }
             err != null -> {
+                val ctx = LocalContext.current
                 Text("Kurulamadı", color = C.bad, fontSize = 24.sp, fontWeight = FontWeight.ExtraBold)
-                Text(err, color = C.cream, fontSize = 14.sp)
-                Spacer(Modifier.weight(1f))
-                CapyBtn("Tamam", Modifier.fillMaxWidth(), primary = true) { CapyInstall.reset() }
+                Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
+                    Text(err, color = C.cream, fontSize = 15.sp)
+                }
+                CapyBtn("Tekrar dene", Modifier.fillMaxWidth(), primary = true) { CapyInstall.retry(ctx) }
+                CapyBtn("Vazgeç", Modifier.fillMaxWidth()) { CapyInstall.reset() }
             }
             else -> {
                 Text("Kuruluyor…", color = C.gold2, fontSize = 24.sp, fontWeight = FontWeight.ExtraBold)

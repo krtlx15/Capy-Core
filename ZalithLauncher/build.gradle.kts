@@ -233,8 +233,8 @@ android {
     }
 
     defaultConfig {
-        applicationId = zalithPackageName
-        applicationIdSuffix = ".v2"
+        // Capy: telefondaki uygulama kimligi (kod paketleri degismez)
+        applicationId = "com.capy.launcher"
         minSdk = 26
         targetSdk = 34
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
@@ -257,7 +257,6 @@ android {
             isMinifyEnabled = false
             // Capy: hata ayiklama modu arayuzu cok yavaslatir
             isDebuggable = false
-            applicationIdSuffix = ".debug"
             versionNameSuffix = "-debug"
             signingConfig = signingConfigs.getByName("debugBuild")
         }

@@ -146,7 +146,8 @@ class AppState(val ctx: Context) {
     fun applyVersions(list: List<Version>, current: String?) {
         instances.clear()
         instDirs.clear()
-        for (v in list) {
+        val valid = list.filter { it.isValid() }
+        for (v in valid) {
             val n = v.getVersionName()
             val info = v.getVersionInfo()
             val loader = info?.loaderInfos?.firstOrNull { it.loader.isLoader }?.loader?.displayName
@@ -159,7 +160,7 @@ class AppState(val ctx: Context) {
                 for (sub in listOf("mods", "resourcepacks", "shaderpacks", "saves")) File(dir, sub).mkdirs()
             } catch (e: Exception) { }
         }
-        val names = list.map { it.getVersionName() }
+        val names = valid.map { it.getVersionName() }
         selected = names.indexOf(current).let { if (it < 0) 0 else it }
     }
 

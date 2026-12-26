@@ -1,6 +1,7 @@
 package com.capy.launcher
 
 import android.content.Context
+import java.io.File
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -15,6 +16,7 @@ import com.movtery.zalithlauncher.game.version.installed.VersionsManager
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /** Capy "Yeni instance" kurulumu. Oyun motorunun (GameInstaller) uzerinden calisir. */
@@ -25,6 +27,11 @@ object CapyInstall {
     var error by mutableStateOf<String?>(null)
     var doneName by mutableStateOf<String?>(null)
     private var playAfter = false
+    private var last: List<String>? = null
+    private var job: kotlinx.coroutines.Job? = null
+    /** Ilk acilis kurulumu bu oturumda bir kez denenir. */
+    var autoTried = false
+    var currentName by mutableStateOf("")
 
     fun busy() = preparing || installer != null
 
@@ -35,18 +42,38 @@ object CapyInstall {
 
     fun safeName(s: String) = s.replace(Regex("[^A-Za-z0-9._ -]"), "_").trim().ifBlank { "Capy" }
 
+    fun retry(ctx: Context) {
+        val l = last ?: return
+        reset()
+        start(ctx, l[0], l[1], l[2], playAfter)
+    }
+
     fun start(ctx: Context, nameIn: String, mc: String, loader: String, play: Boolean = false) {
         if (busy()) return
         reset()
         playAfter = play
         val name = safeName(nameIn)
+        last = listOf(name, mc, loader)
+        currentName = name
         if (VersionsManager.isVersionExists(name)) {
-            error = "Bu isimde bir instance zaten var: $name"
-            return
+            // yarim kalmis kurulumdan kalan klasor: icinde dunya yoksa temizle
+            val folder = File(com.movtery.zalithlauncher.game.path.getVersionsHome(), name)
+            val listed = VersionsManager.versions.value.any { it.getVersionName() == name && it.isValid() }
+            val hasWorlds = File(folder, "saves").list()?.isNotEmpty() == true
+            if (listed || hasWorlds) {
+                error = "Bu isimde bir instance zaten var: $name"
+                return
+            }
+            folder.deleteRecursively()
         }
         val app = ctx.applicationContext
         preparing = true
-        scope.launch {
+        job = scope.launch {
+            run(app, name, mc, loader, 1)
+        }
+    }
+
+    private suspend fun run(app: Context, name: String, mc: String, loader: String, attempt: Int) {
             try {
                 val info: GameDownloadInfo = when (loader) {
                     "Vanilla" -> GameDownloadInfo(mc, name)
@@ -97,23 +124,41 @@ object CapyInstall {
                         }
                     },
                     onError = { th ->
+                        // yarim kalan instance klasorunu sil (inen oyun dosyalari durur)
+                        inst.cancelInstall()
                         installer = null
-                        error = th.message ?: th.toString()
+                        if (attempt < 3) {
+                            preparing = true
+                            job = scope.launch {
+                                delay(3000)
+                                run(app, name, mc, loader, attempt + 1)
+                            }
+                        } else {
+                            error = friendly(th)
+                        }
                     },
                     onGameAlreadyInstalled = {
                         installer = null
                         error = "Bu instance zaten kurulu"
                     }
                 )
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 preparing = false
                 installer = null
-                error = e.message ?: e.toString()
+                error = friendly(e)
             }
-        }
+    }
+
+    /** Ekrana teknik hata, dosya yolu veya paket adi yazilmaz (ayrinti gunlukte kalir). */
+    private fun friendly(th: Throwable): String {
+        val m = th.message ?: ""
+        return if (m.startsWith("Bu sürüm için")) m else "Instance kurulamadı, tekrar deneyiniz."
     }
 
     fun cancel() {
+        job?.cancel()
         installer?.cancelInstall()
         installer = null
         preparing = false
