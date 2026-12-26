@@ -157,11 +157,31 @@ class AppState(val ctx: Context) {
             try {
                 val dir = v.getGameDir()
                 instDirs[n] = dir
-                for (sub in listOf("mods", "resourcepacks", "shaderpacks", "saves")) File(dir, sub).mkdirs()
+                if (v.isIsolation()) prepareInstance(v.getVersionPath(), dir, instances.last())
             } catch (e: Exception) { }
         }
         val names = valid.map { it.getVersionName() }
         selected = names.indexOf(current).let { if (it < 0) 0 else it }
+    }
+
+    /** Yeni instance klasorunde oyun acilana kadar yalnizca instance.json bulunur. */
+    private fun prepareInstance(old: File, dir: File, inst: Inst) {
+        dir.mkdirs()
+        // eski surumlerde oyun dosyalari surum klasorundeydi: buraya tasi
+        for (n in listOf("saves", "mods", "resourcepacks", "shaderpacks", "config", "screenshots", "logs", "crash-reports", "options.txt", "servers.dat")) {
+            val from = File(old, n)
+            if (!from.exists()) continue
+            if (from.isDirectory && from.list()?.isEmpty() == true) {
+                from.delete()
+                continue
+            }
+            val to = File(dir, n)
+            if (to.isDirectory && to.list()?.isEmpty() == true) to.delete()
+            if (!to.exists()) from.renameTo(to)
+        }
+        val json = JSONObject().put("name", inst.name).put("version", inst.version).put("loader", inst.loader).toString()
+        val f = File(dir, "instance.json")
+        if (!f.exists() || f.readText() != json) f.writeText(json)
     }
 
     fun version(name: String): Version? =
@@ -343,17 +363,38 @@ class AppState(val ctx: Context) {
     /** Duzeni oyunun okudugu klasore (control_layouts) yazar ve oyunda secili yapar. */
     suspend fun applyLayoutToGame(): String = withContext(Dispatchers.IO) {
         try {
-            val file = File(PathManager.DIR_CONTROL_LAYOUTS, "capy_" + safe(layout) + ".json")
-            file.parentFile?.mkdirs()
-            val dm = ctx.resources.displayMetrics
-            val widthPx = maxOf(dm.widthPixels, dm.heightPixels).toFloat()
-            CapyLayout.build(layout, keys.toList(), REF_H, widthPx).saveToFile(file)
+            val file = writeGameLayout(layout, keys.toList())
             ControlSettings.controlLayout.save(file.name)
+            // secili instance'in kendi duzeni varsa onu da guncelle
+            val own = VersionsManager.currentVersion.value?.getVersionConfig()?.control.orEmpty()
+            if (own.startsWith("capy_") && own != file.name) {
+                val name = own.removePrefix("capy_").removeSuffix(".json")
+                val f = layoutFile(name)
+                if (f.exists()) parseKeys(f.readText())?.let { writeGameLayout(name, it) }
+            }
             ControlManager.refresh()
             "Kaydedildi. Oyunda bu düzen kullanılacak."
         } catch (e: Exception) {
             LAYOUT_ERROR + ": " + (e.message ?: e.toString())
         }
+    }
+
+    private fun writeGameLayout(name: String, list: List<KeyDef>): File {
+        val file = File(PathManager.DIR_CONTROL_LAYOUTS, "capy_" + safe(name) + ".json")
+        file.parentFile?.mkdirs()
+        val dm = ctx.resources.displayMetrics
+        val widthPx = maxOf(dm.widthPixels, dm.heightPixels).toFloat()
+        CapyLayout.build(name, list, REF_H, widthPx).saveToFile(file)
+        return file
+    }
+
+    /** Instance'a ozel duzen secilince dosyasini oyunun klasorune yazar, dosya adini dondurur. */
+    fun exportLayout(name: String): String {
+        val list = if (name == layout) keys.toList() else {
+            val f = layoutFile(name)
+            (if (f.exists()) parseKeys(f.readText()) else null) ?: defaultKeys()
+        }
+        return writeGameLayout(name, list).name
     }
 
     fun listLayouts(): List<String> {
@@ -644,21 +685,19 @@ class AppState(val ctx: Context) {
     private fun cleanupOldFolders() {
         try {
             val ext = ctx.getExternalFilesDir(null) ?: return
-            val controlmap = File(ext, "controlmap")
-            if (controlmap.isDirectory) {
-                var ok = true
-                controlmap.listFiles()?.filter { it.isFile }?.forEach { f ->
-                    val target = File(layoutDir(), f.name)
-                    if (!target.exists()) ok = runCatching { f.copyTo(target) }.isSuccess && ok
+            val oldLayouts = File(ext, "control_layouts")
+            if (oldLayouts.isDirectory) {
+                val target = File(ext, "controlmap").apply { mkdirs() }
+                oldLayouts.listFiles()?.filter { it.isFile }?.forEach { f ->
+                    val to = File(target, f.name)
+                    if (!to.exists()) f.copyTo(to)
                 }
-                if (ok) controlmap.deleteRecursively()
+                oldLayouts.deleteRecursively()
             }
             val skins = File(ext, "skins")
             if (skins.isDirectory && runCatching { skins.copyRecursively(File(ctx.filesDir, "capy_old_skins"), overwrite = true) }.getOrDefault(false)) {
                 skins.deleteRecursively()
             }
-            val old = File(ext, "instances")
-            if (old.isDirectory && old.walk().none { it.isFile }) old.deleteRecursively()
         } catch (e: Exception) {
         }
     }

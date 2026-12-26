@@ -96,7 +96,7 @@ class PathManager {
             DIR_CACHE_HOME_PAGE = File(DIR_CACHE, "remote_homepage")
             DIR_NATIVE_LOGS = File(launcherLogsDir, "native")
             DIR_IMAGE_CACHE = File(DIR_CACHE, "images")
-            DIR_CONTROL_LAYOUTS = File(DIR_FILES_EXTERNAL, "control_layouts")
+            DIR_CONTROL_LAYOUTS = File(DIR_FILES_EXTERNAL, "controlmap")
             DIR_TERRACOTTA = File(DIR_FILES_PRIVATE, "net.burningtnt.terracotta")
             DIR_STYLES = File(DIR_FILES_PRIVATE, "special_styles")
             DIR_FFMPEG_BIN = File(DIR_FILES_PRIVATE, "ffmpeg_bin")

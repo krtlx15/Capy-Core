@@ -285,6 +285,10 @@ fun Shell(
                     Text(title, color = C.cream, fontSize = 24.sp, fontWeight = FontWeight.ExtraBold)
                     Text(sub, color = C.mute, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                 }
+                if (CapyInstall.busy()) {
+                    InstallButton()
+                    Spacer(Modifier.width(10.dp))
+                }
                 Row(
                     Modifier
                         .height(56.dp)
@@ -319,6 +323,7 @@ fun Shell(
             Box(Modifier.weight(1f).fillMaxWidth(), content = content)
         }
     }
+    if (CapyInstall.panelOpen && CapyInstall.busy()) InstallDrawer(Modifier.align(Alignment.CenterEnd).padding(8.dp))
     }
 }
 

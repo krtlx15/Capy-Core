@@ -83,15 +83,21 @@ public class FolderProvider extends DocumentsProvider {
         }
     }
 
-    private static final String DIR_INSTANCES = "instances";
-    private static final String DIR_MINECRAFT = "minecraft";
+    private static final String DIR_CACHE_NAME = "cache";
 
-    private File minecraftDir() {
-        return androidDataDir == null ? null : new File(androidDataDir, "files/.minecraft");
+    private File filesDir() {
+        return androidDataDir == null ? null : new File(androidDataDir, "files");
     }
 
-    private File instancesDir() {
-        return androidDataDir == null ? null : new File(minecraftDir(), "versions");
+    private File externalCache() {
+        return androidDataDir == null ? null : new File(androidDataDir, DIR_CACHE_NAME);
+    }
+
+    private boolean isTopFolder(File file) {
+        if (file.equals(externalCache())) return true;
+        if (filesDir() == null || !filesDir().equals(file.getParentFile())) return false;
+        String name = file.getName();
+        return name.equals("instances") || name.equals("controlmap") || name.equals(".minecraft");
     }
 
     /**
@@ -128,12 +134,12 @@ public class FolderProvider extends DocumentsProvider {
             subPath = filename.substring(i + 1);
         }
         File f = null;
-        if (type.equals(DIR_INSTANCES) && instancesDir() != null) {
-            f = new File(instancesDir(), subPath);
-        } else if (type.equals(DIR_MINECRAFT) && minecraftDir() != null) {
-            f = new File(minecraftDir(), subPath);
-        } else if (type.equalsIgnoreCase("android_data") && androidDataDir != null) {
+        if (type.equalsIgnoreCase("android_data") && androidDataDir != null) {
             f = new File(androidDataDir, subPath);
+        } else if (type.equals(DIR_CACHE_NAME) && externalCache() != null) {
+            f = new File(externalCache(), subPath);
+        } else if (filesDir() != null) {
+            f = new File(filesDir(), filename);
         }
         if (f == null) {
             throw new FileNotFoundException(docId + " not found");
@@ -180,9 +186,17 @@ public class FolderProvider extends DocumentsProvider {
         final File parent = getFileForDocId(parentDocumentId);
         if (parent == null) {
             if (androidDataDir != null) {
-                instancesDir().mkdirs();
-                includeFile(result, parentDocumentId + "/" + DIR_INSTANCES, instancesDir());
-                includeFile(result, parentDocumentId + "/" + DIR_MINECRAFT, minecraftDir());
+                new File(filesDir(), "instances").mkdirs();
+                new File(filesDir(), "controlmap").mkdirs();
+                new File(filesDir(), ".minecraft").mkdirs();
+                externalCache().mkdirs();
+                File[] top = filesDir().listFiles();
+                if (top != null) {
+                    for (File file : top) {
+                        includeFile(result, parentDocumentId + "/" + file.getName(), file);
+                    }
+                }
+                includeFile(result, parentDocumentId + "/" + DIR_CACHE_NAME, externalCache());
             }
         } else {
             File[] files = parent.listFiles();
@@ -451,7 +465,7 @@ public class FolderProvider extends DocumentsProvider {
         } else if (file.canWrite()) {
             flags |= Document.FLAG_SUPPORTS_WRITE;
         }
-        boolean topFolder = file.equals(instancesDir()) || file.equals(minecraftDir());
+        boolean topFolder = isTopFolder(file);
         //noinspection ConstantConditions
         if (!topFolder && file.getParentFile().canWrite()) {
             flags |= Document.FLAG_SUPPORTS_DELETE;
@@ -462,10 +476,6 @@ public class FolderProvider extends DocumentsProvider {
         boolean addExtras = false;
         if (androidDataDir != null && path.equals(androidDataDir.getPath())) {
             displayName = "android_data";
-        } else if (file.equals(instancesDir())) {
-            displayName = DIR_INSTANCES;
-        } else if (file.equals(minecraftDir())) {
-            displayName = DIR_MINECRAFT;
         } else {
             displayName = file.getName();
             addExtras = true;

@@ -32,6 +32,7 @@ object CapyInstall {
     /** Ilk acilis kurulumu bu oturumda bir kez denenir. */
     var autoTried = false
     var currentName by mutableStateOf("")
+    var panelOpen by mutableStateOf(false)
 
     fun busy() = preparing || installer != null
 
@@ -40,7 +41,12 @@ object CapyInstall {
         doneName = null
     }
 
-    fun safeName(s: String) = s.replace(Regex("[^A-Za-z0-9._ -]"), "_").trim().ifBlank { "Capy" }
+    fun safeName(s: String): String {
+        val tr = "çÇğĞıİöÖşŞüÜ"
+        val en = "cCgGiIoOsSuU"
+        val plain = s.map { c -> tr.indexOf(c).let { if (it >= 0) en[it] else c } }.joinToString("")
+        return plain.replace(Regex("[^A-Za-z0-9._ -]"), "_").trim().ifBlank { "Capy" }
+    }
 
     fun retry(ctx: Context) {
         val l = last ?: return

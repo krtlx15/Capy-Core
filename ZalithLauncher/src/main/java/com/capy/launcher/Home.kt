@@ -88,7 +88,7 @@ fun Tile(title: String, desc: String, emoji: String, chip: String?, modifier: Mo
 fun HomeScreen(st: AppState, nav: Nav) {
     var open by remember { mutableStateOf(false) }
     val ctx = LocalContext.current
-    // ilk acilista hazir bir Vanilla 1.21.11 kurulur
+    // ilk acilista hazir bir Vanilla 1.12.2 kurulur (indirmesi kisa)
     LaunchedEffect(Unit) {
         kotlinx.coroutines.delay(1500)
         if (!st.getB("default_done", false) && !CapyInstall.autoTried) {
@@ -99,7 +99,7 @@ fun HomeScreen(st: AppState, nav: Nav) {
             if (hasAny) st.setB("default_done", true)
             else if (!CapyInstall.busy() && CapyInstall.error == null) {
                 CapyInstall.autoTried = true
-                CapyInstall.start(ctx, "1.21.11", "1.21.11", "Vanilla")
+                CapyInstall.start(ctx, "1.12.2", "1.12.2", "Vanilla")
             }
         }
     }
@@ -132,7 +132,8 @@ fun HomeScreen(st: AppState, nav: Nav) {
                             if (!none) "▶  OYNA" else if (installing || CapyInstall.error != null) "Durumu gör" else "+  Kur",
                             Modifier.width(200.dp).height(58.dp), primary = true, fontSize = if (none) 18 else 22
                         ) {
-                            nav.go(if (none) "newinstance" else "loading")
+                            if (none && installing) CapyInstall.panelOpen = true
+                            else nav.go(if (none) "newinstance" else "loading")
                         }
                         Spacer(Modifier.width(12.dp))
                         Row(
@@ -263,9 +264,7 @@ fun NewInstanceScreen(st: AppState, nav: Nav) {
     }
     Shell("", "Yeni instance", "Yükleyici ve sürüm seç", true, nav, st) {
         val l = loader
-        if (CapyInstall.busy() || CapyInstall.error != null || CapyInstall.doneName != null) {
-            InstallPanel(nav)
-        } else if (l == null) {
+        if (l == null) {
             Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text("Ne kurmak istiyorsun?", color = C.mute, fontSize = 13.sp, fontWeight = FontWeight.Bold)
                 for (row in loaders.chunked(3)) {
@@ -321,23 +320,27 @@ fun NewInstanceScreen(st: AppState, nav: Nav) {
                         }
                     }
                 }
-                Column(Modifier.width(230.dp).fillMaxHeight().card(18).padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(
+                    Modifier.width(230.dp).fillMaxHeight().card(18).verticalScroll(rememberScrollState()).padding(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         LoaderIcon(l, 30)
                         Spacer(Modifier.width(8.dp))
-                        Text(l, color = C.gold2, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold)
+                        Text(l + " " + ver, color = C.gold2, fontSize = 16.sp, fontWeight = FontWeight.ExtraBold)
                     }
-                    Label("Seçilen sürüm")
-                    Text(ver.ifBlank { "-" }, color = C.cream, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold)
-                    Label("Instance adı")
+                    Text("İsim (istersen yaz)", color = C.cream, fontSize = 14.sp, fontWeight = FontWeight.ExtraBold)
                     CapyField(iname, { iname = it.take(24) }, l + " " + ver, Modifier.fillMaxWidth())
-                    Spacer(Modifier.weight(1f))
-                    CapyBtn("Kur", Modifier.fillMaxWidth(), primary = true, enabled = ver.isNotBlank() && !CapyInstall.busy(), fontSize = 16) {
+                    val free = ver.isNotBlank() && !CapyInstall.busy()
+                    CapyBtn("Kur", Modifier.fillMaxWidth(), primary = true, enabled = free, fontSize = 16) {
                         CapyInstall.start(ctx, iname.ifBlank { l + " " + ver }, ver, l)
+                        nav.home()
                     }
-                    CapyBtn("Kur ve oyna", Modifier.fillMaxWidth(), enabled = ver.isNotBlank() && !CapyInstall.busy(), fontSize = 15) {
+                    CapyBtn("Kur ve oyna", Modifier.fillMaxWidth(), enabled = free, fontSize = 15) {
                         CapyInstall.start(ctx, iname.ifBlank { l + " " + ver }, ver, l, play = true)
+                        nav.home()
                     }
+                    if (CapyInstall.busy()) Text("Başka bir kurulum sürüyor, bitmesini bekle.", color = C.mute, fontSize = 12.sp)
                     CapyBtn("Geri", Modifier.fillMaxWidth(), fontSize = 14) { loader = null }
                 }
             }
@@ -346,54 +349,69 @@ fun NewInstanceScreen(st: AppState, nav: Nav) {
 }
 
 
+/** Sag ustteki indirme tusu: kurulum surerken gorunur. */
 @Composable
-fun InstallPanel(nav: Nav) {
+fun InstallButton() {
     val inst = CapyInstall.installer
-    Column(Modifier.fillMaxSize().card(18).padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        val done = CapyInstall.doneName
-        val err = CapyInstall.error
-        when {
-            done != null -> {
-                Text("Kuruldu ✓", color = C.sage, fontSize = 24.sp, fontWeight = FontWeight.ExtraBold)
-                Text(done, color = C.cream, fontSize = 16.sp, fontWeight = FontWeight.Bold)
-                Spacer(Modifier.weight(1f))
-                CapyBtn("Ana ekrana dön", Modifier.fillMaxWidth(), primary = true) { CapyInstall.reset(); nav.home() }
+    var label = "⬇  İndiriliyor"
+    if (inst != null) {
+        val tasks by inst.tasksFlow.collectAsState()
+        var done = 0
+        for (t in tasks) {
+            val stage by t.task.stage.collectAsState()
+            if (stage == com.movtery.zalithlauncher.coroutine.TaskStage.COMPLETED) done++
+        }
+        if (tasks.isNotEmpty()) label = "⬇  " + done + "/" + tasks.size
+    }
+    CapyBtn(label, primary = true, fontSize = 14) { CapyInstall.panelOpen = !CapyInstall.panelOpen }
+}
+
+/** Sagdan acilan gorev listesi; arkadaki ekran kullanilmaya devam eder. */
+@Composable
+fun InstallDrawer(modifier: Modifier) {
+    BackHandler { CapyInstall.panelOpen = false }
+    val inst = CapyInstall.installer
+    Column(
+        modifier.width(320.dp).fillMaxHeight().card(18).clickable(enabled = true, onClick = {}).padding(14.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("Görev ilerliyor", color = C.gold2, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold)
+                Text(CapyInstall.currentName, color = C.mute, fontSize = 12.sp, maxLines = 1)
             }
-            err != null -> {
-                val ctx = LocalContext.current
-                Text("Kurulamadı", color = C.bad, fontSize = 24.sp, fontWeight = FontWeight.ExtraBold)
-                Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
-                    Text(err, color = C.cream, fontSize = 15.sp)
-                }
-                CapyBtn("Tekrar dene", Modifier.fillMaxWidth(), primary = true) { CapyInstall.retry(ctx) }
-                CapyBtn("Vazgeç", Modifier.fillMaxWidth()) { CapyInstall.reset() }
-            }
-            else -> {
-                Text("Kuruluyor…", color = C.gold2, fontSize = 24.sp, fontWeight = FontWeight.ExtraBold)
-                if (inst == null) {
-                    Text("Sürüm bilgisi alınıyor", color = C.mute, fontSize = 14.sp)
-                } else {
-                    val tasks by inst.tasksFlow.collectAsState()
-                    Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        for (t in tasks) {
-                            val stage by t.task.stage.collectAsState()
-                            val pr by t.task.progress.collectAsState()
-                            val ico = when (stage) {
-                                com.movtery.zalithlauncher.coroutine.TaskStage.COMPLETED -> "✓"
-                                com.movtery.zalithlauncher.coroutine.TaskStage.RUNNING -> "…"
-                                else -> "•"
-                            }
-                            val pct = if (stage == com.movtery.zalithlauncher.coroutine.TaskStage.RUNNING && pr >= 0f) "  %" + (pr * 100).toInt() else ""
-                            Text(
-                                ico + "  " + com.movtery.zalithlauncher.ui.resolveAndroidString(t.title).text + pct,
-                                color = if (stage == com.movtery.zalithlauncher.coroutine.TaskStage.PREPARING) C.mute else C.cream,
-                                fontSize = 14.sp, fontWeight = FontWeight.Bold
-                            )
+            CapyBtn("✕", fontSize = 14) { CapyInstall.panelOpen = false }
+        }
+        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (inst == null) {
+                Text("Sürüm bilgisi alınıyor…", color = C.mute, fontSize = 13.sp)
+            } else {
+                val tasks by inst.tasksFlow.collectAsState()
+                for (t in tasks) {
+                    val stage by t.task.stage.collectAsState()
+                    val pr by t.task.progress.collectAsState()
+                    val running = stage == com.movtery.zalithlauncher.coroutine.TaskStage.RUNNING
+                    val done = stage == com.movtery.zalithlauncher.coroutine.TaskStage.COMPLETED
+                    Column {
+                        Text(
+                            (if (done) "✓  " else if (running) "…  " else "•  ") +
+                                com.movtery.zalithlauncher.ui.resolveAndroidString(t.title).text +
+                                (if (running && pr >= 0f) "  %" + (pr * 100).toInt() else ""),
+                            color = if (running) C.cream else if (done) C.sage else C.mute,
+                            fontSize = 13.sp, fontWeight = FontWeight.Bold
+                        )
+                        if (running && pr >= 0f) Box(
+                            Modifier.fillMaxWidth().height(5.dp).clip(RoundedCornerShape(50)).background(Color(0xFF1C130C))
+                        ) {
+                            Box(Modifier.fillMaxWidth(pr.coerceIn(0f, 1f)).height(5.dp).background(C.gold))
                         }
                     }
                 }
-                CapyBtn("İptal", Modifier.fillMaxWidth()) { CapyInstall.cancel() }
             }
+        }
+        CapyBtn("İptal et", Modifier.fillMaxWidth(), fontSize = 14) {
+            CapyInstall.cancel()
+            CapyInstall.panelOpen = false
         }
     }
 }

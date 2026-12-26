@@ -72,9 +72,9 @@ class StyleCabinetState {
     private val scope = CoroutineScope(Dispatchers.IO)
 
     /** 控件样式收藏本地目录 */
-    private val dirControls = File(PathManager.DIR_CONTROL_LAYOUTS, "styles/controls")
+    private val dirControls = File(PathManager.DIR_FILES_PRIVATE, "control_styles/controls")
     /** 摇杆样式收藏本地目录 */
-    private val dirJoystick = File(PathManager.DIR_CONTROL_LAYOUTS, "styles/joystick")
+    private val dirJoystick = File(PathManager.DIR_FILES_PRIVATE, "control_styles/joystick")
 
     private val _items = MutableStateFlow<List<CabinetStyleItem>>(emptyList())
     val items = _items.asStateFlow()

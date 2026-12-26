@@ -1,5 +1,7 @@
 package com.capy.launcher
 
+import com.movtery.zalithlauncher.path.PathManager
+import com.movtery.zalithlauncher.game.launch.executeJarWithUri
 import android.content.Intent
 import android.net.Uri
 import android.provider.DocumentsContract
@@ -196,7 +198,21 @@ private fun rendererOptions(first: String?): List<Pair<String, String>> =
 @Composable
 fun SettingsScreen(st: AppState, nav: Nav) {
     val ctx = LocalContext.current
-    val tabs = listOf("Görüntü", "Performans ve Java", "Kontroller", "Launcher")
+    val tabs = listOf("Görüntü", "Performans ve Java", "Kontroller", "JAR çalıştır", "Launcher")
+    val jarPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
+        if (uri != null) {
+            var host: android.content.Context = ctx
+            while (host is android.content.ContextWrapper && host !is android.app.Activity) host = host.baseContext
+            val activity = host as? android.app.Activity
+            var file = ""
+            ctx.contentResolver.query(uri, null, null, null, null)?.use { c ->
+                val idx = c.getColumnIndex(android.provider.OpenableColumns.DISPLAY_NAME)
+                if (idx >= 0 && c.moveToFirst()) file = c.getString(idx)
+            }
+            if (!file.endsWith(".jar", ignoreCase = true)) toast(ctx, "Bu bir .jar dosyası değil")
+            else if (activity != null) executeJarWithUri(activity, uri)
+        }
+    }
     var tab by rememberSaveable { mutableStateOf(tabs[0]) }
     Shell("", "Ayarlar", "Capy ayarları", true, nav, st) {
         Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -256,6 +272,11 @@ fun SettingsScreen(st: AppState, nav: Nav) {
                             SwitchRow("Jiroskop", "Tableti çevirerek bakın.", ControlSettings.gyroscopeControl.getValue()) { ControlSettings.gyroscopeControl.save(it) }
                             SliderRow("Jiroskop hızı", "", ControlSettings.gyroscopeSensitivity.getValue(), 25, 300, "%") { ControlSettings.gyroscopeSensitivity.save(it) }
                             SwitchRow("Oyun kolu", "", ControlSettings.gamepadControl.getValue()) { ControlSettings.gamepadControl.save(it) }
+                        }
+                        "JAR çalıştır" -> {
+                            Text("Mod kurucuları gibi .jar dosyalarını burada açarsın. Dosyayı seç, kendiliğinden çalışır.", color = C.mute, fontSize = 13.sp)
+                            CapyBtn("Jar dosyası seç ve çalıştır", Modifier.fillMaxWidth(), primary = true) { jarPicker.launch(arrayOf("*/*")) }
+                            Text("Sadece güvendiğin yerden indirdiğin dosyaları çalıştır.", color = C.mute, fontSize = 12.sp)
                         }
                         else -> {
                             SwitchRow("Launcher tam ekran", "Uygulamayı yeniden açınca uygulanır.", LauncherSettings.launcherFullScreen.getValue()) { LauncherSettings.launcherFullScreen.save(it) }
@@ -608,12 +629,16 @@ fun InstanceScreen(st: AppState, nav: Nav) {
             var java by remember { mutableStateOf(cfg.javaRuntime) }
             var renderer by remember { mutableStateOf(cfg.renderer) }
             var args by remember { mutableStateOf(cfg.jvmArgs) }
+            var control by remember { mutableStateOf(cfg.control) }
+            val layouts = remember {
+                listOf("" to "Genel (seçili düzen)") + st.listLayouts().map { "capy_" + st.safe(it) + ".json" to it }
+            }
             val runtimes = remember { runtimeOptions("Genel ayar (otomatik)") }
             val renderers = remember { rendererOptions("Genel ayar") }
 
             fun save() {
-                val newName = name.trim()
-                if (newName != cur.name && (newName.isBlank() || newName != CapyInstall.safeName(newName) || VersionsManager.isVersionExists(newName))) {
+                val newName = if (name.trim().isBlank()) "" else CapyInstall.safeName(name.trim())
+                if (newName != cur.name && (newName.isBlank() || VersionsManager.isVersionExists(newName))) {
                     toast(ctx, "Bu isim kullanılamıyor")
                     return
                 }
@@ -621,11 +646,24 @@ fun InstanceScreen(st: AppState, nav: Nav) {
                 cfg.javaRuntime = java
                 cfg.renderer = renderer
                 cfg.jvmArgs = args
+                cfg.control = control
                 scope.launch {
                     val msg = withContext(Dispatchers.IO) {
                         try {
+                            if (control.isNotBlank()) st.exportLayout(control.removePrefix("capy_").removeSuffix(".json"))
                             cfg.saveWithThrowable()
-                            if (newName != cur.name) VersionsManager.renameVersion(version, newName)
+                            if (newName != cur.name) {
+                                val from = File(PathManager.DIR_FILES_EXTERNAL, "instances/" + cur.name)
+                                val to = File(PathManager.DIR_FILES_EXTERNAL, "instances/" + newName)
+                                if (to.list()?.all { it == "instance.json" } == true) to.deleteRecursively()
+                                if (from.isDirectory && !from.renameTo(to)) throw RuntimeException("İsim kullanılamıyor")
+                                try {
+                                    VersionsManager.renameVersion(version, newName)
+                                } catch (e: Exception) {
+                                    to.renameTo(from)
+                                    throw e
+                                }
+                            }
                             "Kaydedildi"
                         } catch (e: Exception) {
                             "Kaydedilemedi: " + e.message
@@ -650,6 +688,7 @@ fun InstanceScreen(st: AppState, nav: Nav) {
                     CapyBtn("Dosyaları", fontSize = 14) { nav.go("files") }
                 }
                 SetRow("İsim") { CapyField(name, { name = it.take(32) }, "Instance adı", Modifier.fillMaxWidth()) }
+                PickRow("Kontrol düzeni", "Bu instance'ta kullanılacak ekran tuşları.", layouts, control) { control = it }
                 SwitchRow("Bu instance'a özel RAM", "Kapalıysa genel ayar kullanılır.", ownRam) { ownRam = it }
                 if (ownRam) {
                     val max = remember { getMaxMemoryForSettings(ctx).coerceAtLeast(512) }
@@ -671,7 +710,10 @@ fun InstanceScreen(st: AppState, nav: Nav) {
     ) {
         del = false
         scope.launch {
-            withContext(Dispatchers.IO) { VersionsManager.deleteVersion(version) }
+            withContext(Dispatchers.IO) {
+                VersionsManager.deleteVersion(version)
+                if (cur.name.isNotBlank()) File(PathManager.DIR_FILES_EXTERNAL, "instances/" + cur.name).deleteRecursively()
+            }
             toast(ctx, "Silindi")
             nav.home()
         }

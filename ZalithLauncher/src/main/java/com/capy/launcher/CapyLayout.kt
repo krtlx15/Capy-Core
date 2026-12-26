@@ -76,7 +76,8 @@ object CapyLayout {
             val light = 0.299f * Color(k.bg).red + 0.587f * Color(k.bg).green + 0.114f * Color(k.bg).blue > 0.6f
             val content = if (light) Color.Black else Color.White
             val radius = ButtonShape((k.corner / 100f * minOf(k.w, k.h) * pxPerUnit / 2f).coerceIn(0f, 100f))
-            val border = (1f + k.stroke / 100f * 5f).roundToInt().coerceIn(0, 50)
+            // cerceve yalnizca kullanici vurgu genisligi verdiyse cizilir
+            val border = if (k.stroke <= 0f) 0 else (k.stroke / 100f * 5f).roundToInt().coerceIn(1, 50)
             val cfg = ButtonStyle.StyleConfig(
                 alpha = 1f,
                 pressedAlpha = 1f,
@@ -89,7 +90,7 @@ object CapyLayout {
                 borderWidth = border,
                 pressedBorderWidth = border,
                 borderColor = line,
-                pressedBorderColor = Color.White,
+                pressedBorderColor = line,
                 borderRadius = radius,
                 pressedBorderRadius = radius
             )

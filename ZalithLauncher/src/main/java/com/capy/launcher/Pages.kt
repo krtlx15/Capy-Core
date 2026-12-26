@@ -844,8 +844,7 @@ fun ControlScreen(st: AppState, nav: Nav) {
     fun edge(v: Float, max: Float): Float = if (v < 15f) 0f else if (max - v < 15f) max else v
     // birakinca: komsu tuslarin kenar/orta cizgisine ve ekran kenarina yapis
     fun snapTo(o: KeyDef): KeyDef {
-        val gap = 2f * DP_F
-        val th = 10f
+        val th = 12f
         var bx = o.x
         var by = o.y
         var bdx = th
@@ -854,9 +853,9 @@ fun ControlScreen(st: AppState, nav: Nav) {
         fun tryY(target: Float) { val d = kotlin.math.abs(target - o.y); if (d < bdy) { bdy = d; by = target } }
         for (t in st.keys) {
             if (t.id == o.id) continue
-            tryX(t.x); tryX(t.x + t.w + gap); tryX(t.x - o.w - gap); tryX(t.x + t.w - o.w)
+            tryX(t.x); tryX(t.x + t.w); tryX(t.x - o.w); tryX(t.x + t.w - o.w)
             tryX(t.x + t.w / 2f - o.w / 2f)
-            tryY(t.y); tryY(t.y + t.h + gap); tryY(t.y - o.h - gap); tryY(t.y + t.h - o.h)
+            tryY(t.y); tryY(t.y + t.h); tryY(t.y - o.h); tryY(t.y + t.h - o.h)
             tryY(t.y + t.h / 2f - o.h / 2f)
         }
         bx = bx.coerceIn(0f, 960f - o.w)
@@ -911,7 +910,11 @@ fun ControlScreen(st: AppState, nav: Nav) {
                             .size((k.w * s).dp, (k.h * s).dp)
                             .clip(shape)
                             .background(Color(k.bg).copy(alpha = 0.55f * k.alpha))
-                            .border(if (on) 2.dp else (1f + k.stroke / 100f * 6f).dp, if (on) C.gold else Color(k.line).copy(alpha = 0.8f), shape)
+                            .then(
+                                if (on) Modifier.border(2.dp, C.gold, shape)
+                                else if (k.stroke > 0f) Modifier.border((k.stroke / 100f * 5f).coerceAtLeast(1f).dp, Color(k.line).copy(alpha = 0.8f), shape)
+                                else Modifier
+                            )
                             .pointerInput(k0.id, s) {
                                 detectDragGestures(
                                     onDragStart = { sel = k0.id },
@@ -965,7 +968,15 @@ fun ControlScreen(st: AppState, nav: Nav) {
                                         val i = st.keys.indexOfFirst { it.id == cs.id }
                                         if (i >= 0) {
                                             val o = st.keys[i]
-                                            st.keys[i] = o.copy(w = snap(o.w).coerceAtLeast(20f), h = snap(o.h).coerceAtLeast(20f))
+                                            // sag/alt kenar komsu tusa yakinsa tam bitistir
+                                            var w = snap(o.w)
+                                            var h = snap(o.h)
+                                            for (t in st.keys) {
+                                                if (t.id == o.id) continue
+                                                for (e in listOf(t.x, t.x + t.w)) if (kotlin.math.abs(o.x + o.w - e) < 12f) w = e - o.x
+                                                for (e in listOf(t.y, t.y + t.h)) if (kotlin.math.abs(o.y + o.h - e) < 12f) h = e - o.y
+                                            }
+                                            st.keys[i] = o.copy(w = w.coerceAtLeast(20f), h = h.coerceAtLeast(20f))
                                         }
                                     }
                                 ) { change, drag ->
@@ -1046,6 +1057,16 @@ fun ControlScreen(st: AppState, nav: Nav) {
                     DropdownMenuItem(
                         text = { Text("Tuş ekle", color = C.cream, fontWeight = FontWeight.Bold) },
                         onClick = { menuOpen = false; addKey() }
+                    )
+                    DropdownMenuItem(
+                        text = { Text("Spear tuşu ekle", color = C.cream, fontWeight = FontWeight.Bold) },
+                        onClick = {
+                            menuOpen = false
+                            // mizrakla hucum: sag tik basili tutulur
+                            val nid = "spear" + System.currentTimeMillis()
+                            st.keys.add(KeyDef(nid, "Spear", 440f, REF_H / 2f - 40f, 80f, 80f, "Sağ tık"))
+                            sel = nid
+                        }
                     )
                     DropdownMenuItem(
                         text = { Text("Düzenler / içe aktar", color = C.cream, fontWeight = FontWeight.Bold) },

@@ -194,7 +194,7 @@ class GameLauncher(
     }
 
     override fun chdir(): String {
-        return version.getGameDir().absolutePath
+        return version.getGameDir().apply { mkdirs() }.absolutePath
     }
 
     override fun getMinecraftPath(): String = version.getGameHome()

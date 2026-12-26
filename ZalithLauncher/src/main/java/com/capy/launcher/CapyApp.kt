@@ -85,9 +85,20 @@ fun CapyApp(st: AppState) {
         if (installError != null) {
             toast(appContext, installError)
             CapyInstall.reset()
+            CapyInstall.panelOpen = false
             nav.home()
         }
     }
+    val installed = CapyInstall.doneName
+    LaunchedEffect(installed) {
+        if (installed != null) {
+            toast(appContext, "Kuruldu: " + installed)
+            CapyInstall.reset()
+            CapyInstall.panelOpen = false
+        }
+    }
+    // controlmap klasoru ilk acilistan itibaren dolu olsun
+    LaunchedEffect(Unit) { st.applyLayoutToGame() }
     val pending = CapyBridge.route
     LaunchedEffect(pending) {
         if (pending != null) {
