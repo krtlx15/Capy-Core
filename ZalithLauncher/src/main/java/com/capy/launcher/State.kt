@@ -379,7 +379,7 @@ class AppState(val ctx: Context) {
         }
     }
 
-    private fun writeGameLayout(name: String, list: List<KeyDef>): File {
+    private suspend fun writeGameLayout(name: String, list: List<KeyDef>): File {
         val file = File(PathManager.DIR_CONTROL_LAYOUTS, "capy_" + safe(name) + ".json")
         file.parentFile?.mkdirs()
         val dm = ctx.resources.displayMetrics
@@ -389,7 +389,7 @@ class AppState(val ctx: Context) {
     }
 
     /** Instance'a ozel duzen secilince dosyasini oyunun klasorune yazar, dosya adini dondurur. */
-    fun exportLayout(name: String): String {
+    suspend fun exportLayout(name: String): String {
         val list = if (name == layout) keys.toList() else {
             val f = layoutFile(name)
             (if (f.exists()) parseKeys(f.readText()) else null) ?: defaultKeys()
