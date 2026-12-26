@@ -1190,23 +1190,6 @@ class VMActivity : BaseAppCompatActivity(), SurfaceTextureListener {
                 }
             }
 
-            InputMagnifier(
-                inputEnabled = vmViewModel.textInputMode == TextInputMode.ENABLE,
-                state = vmViewModel.inputMagnifierState,
-                frame = { magnifierFrame },
-                frameVersion = { magnifierFrameVersion },
-                floatingContent = {
-                    InputMagnifierContent(
-                        modifier = Modifier
-                            .padding(all = 8.dp)
-                            .align(Alignment.TopEnd),
-                        onClose = { vmViewModel.inputMagnifierState.close() }
-                    )
-                }
-            )
-            LaunchedEffect(vmViewModel.inputMagnifierState.isVisible) {
-                if (vmViewModel.inputMagnifierState.isVisible) captureMagnifierFrame()
-            }
         }
     }
 }

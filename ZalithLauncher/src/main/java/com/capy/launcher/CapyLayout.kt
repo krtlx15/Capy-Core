@@ -41,12 +41,13 @@ object CapyLayout {
 
     private fun event(name: String): ClickEvent? = when (name) {
         "Sol tık" -> launcher("GLFW_MOUSE_BUTTON_LEFT")
-        "Sağ tık" -> launcher("GLFW_MOUSE_BUTTON_RIGHT")
+        "Sağ tık", "Spear" -> launcher("GLFW_MOUSE_BUTTON_RIGHT")
         "Orta tık" -> launcher("GLFW_MOUSE_BUTTON_MIDDLE")
         "Scroll yukarı" -> launcher("launcher.event.scroll_up")
         "Scroll aşağı" -> launcher("launcher.event.scroll_down")
         "Klavye aç" -> launcher("launcher.event.switch_ime")
-        "Menü", "Fare aç/kapa" -> launcher("launcher.event.switch_menu")
+        "Menü" -> launcher("launcher.event.switch_menu")
+        "Fare aç/kapa" -> launcher("launcher.event.toggle_cursor")
         else -> {
             val code = named[name]
                 ?: if (name.startsWith("Num ") && name.length == 5) "KP_" + name.last()
@@ -55,8 +56,6 @@ object CapyLayout {
             code?.let { key("GLFW_KEY_$it") }
         }
     }
-
-    private val moveKeys = setOf("W", "A", "S", "D", "Space", "Shift", "Sol Shift")
 
     fun build(name: String, keys: List<KeyDef>, refH: Float, screenWidthPx: Float): ControlLayout {
         val pxPerUnit = screenWidthPx / 960f
@@ -118,10 +117,10 @@ object CapyLayout {
                 buttonStyle = styleId,
                 textAlignment = TextAlignment.Center,
                 textBold = true,
-                visibilityType = if (maps.any { it in moveKeys }) VisibilityType.IN_GAME else VisibilityType.ALWAYS,
+                visibilityType = VisibilityType.ALWAYS,
                 _clickEvents = events,
                 isSwipple = false,
-                isPenetrable = maps.any { it == "Sol tık" || it == "Sağ tık" },
+                isPenetrable = maps.any { it == "Sol tık" || it == "Sağ tık" || it == "Spear" },
                 isToggleable = k.toggle
             )
             if (isHide) gui.add(button) else main.add(button)
@@ -131,8 +130,8 @@ object CapyLayout {
             name = layerName,
             uuid = uuid,
             hide = false,
-            hideWhenMouse = true,
-            hideWhenGamepad = true,
+            hideWhenMouse = false,
+            hideWhenGamepad = false,
             visibilityType = VisibilityType.ALWAYS,
             normalButtons = buttons
         )

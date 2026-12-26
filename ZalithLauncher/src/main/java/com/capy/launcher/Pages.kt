@@ -1059,16 +1059,6 @@ fun ControlScreen(st: AppState, nav: Nav) {
                         onClick = { menuOpen = false; addKey() }
                     )
                     DropdownMenuItem(
-                        text = { Text("Spear tuşu ekle", color = C.cream, fontWeight = FontWeight.Bold) },
-                        onClick = {
-                            menuOpen = false
-                            // mizrakla hucum: sag tik basili tutulur
-                            val nid = "spear" + System.currentTimeMillis()
-                            st.keys.add(KeyDef(nid, "Spear", 440f, REF_H / 2f - 40f, 80f, 80f, "Sağ tık"))
-                            sel = nid
-                        }
-                    )
-                    DropdownMenuItem(
                         text = { Text("Düzenler / içe aktar", color = C.cream, fontWeight = FontWeight.Bold) },
                         onClick = { menuOpen = false; layoutsOpen = true }
                     )

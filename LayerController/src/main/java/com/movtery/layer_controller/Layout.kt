@@ -330,6 +330,14 @@ private fun ControlsRendererLayer(
 
         layout(constraints.maxWidth, constraints.maxHeight) {
             var placeableIndex = 0
+            // [sol, ust, sag, alt] : yan yana tuslarda 1-2 piksellik bosluk veya binme kalmasin
+            val placed = ArrayList<IntArray>()
+            fun snapEdge(start: Int, size: Int, other: Int, otherEnd: Int): Int? = when {
+                kotlin.math.abs(start - otherEnd) <= 2 -> otherEnd
+                kotlin.math.abs(start + size - other) <= 2 -> other - size
+                kotlin.math.abs(start - other) <= 2 -> other
+                else -> null
+            }
             fun ObservableWidget.place() {
                 if (placeableIndex < placeables.size) {
                     val placeable = placeables[placeableIndex]
@@ -338,7 +346,14 @@ private fun ControlsRendererLayer(
                         widgetSize = IntSize(placeable.width, placeable.height),
                         screenSize = screenSize
                     )
-                    placeable.place(position.x.toInt(), position.y.toInt())
+                    var x = kotlin.math.round(position.x).toInt()
+                    var y = kotlin.math.round(position.y).toInt()
+                    val w = placeable.width
+                    val h = placeable.height
+                    placed.firstNotNullOfOrNull { snapEdge(x, w, it[0], it[2]) }?.let { x = it }
+                    placed.firstNotNullOfOrNull { snapEdge(y, h, it[1], it[3]) }?.let { y = it }
+                    placed.add(intArrayOf(x, y, x + w, y + h))
+                    placeable.place(x, y)
                     placeableIndex++
                 }
             }

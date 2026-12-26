@@ -18,6 +18,8 @@
 
 package com.movtery.zalithlauncher.ui.screens.game
 
+import com.capy.launcher.CapyGameLoading
+import com.capy.launcher.CapyGameMenu
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -679,7 +681,7 @@ fun GameScreen(
             val controlsOpacity by GameUiSettings.controlsOpacity.flow.collectAsStateWithLifecycle()
             ControlBoxLayout(
                 modifier = Modifier.fillMaxSize(),
-                observedLayout = viewModel.observableLayout,
+                observedLayout = if (showGameInfo) null else viewModel.observableLayout,
                 eventHandler = viewModel.eventHandler,
                 checkOccupiedPointers = { viewModel.occupiedPointers.contains(it) },
                 opacity = { (controlsOpacity.toFloat() / 100f).coerceIn(0f, 1f) },
@@ -746,16 +748,9 @@ fun GameScreen(
             )
         }
 
-        GameInfoBox(
-            modifier = Modifier
-                .align(Alignment.Center)
-                .padding(all = 16.dp),
-            versionName = version.getVersionName(),
-            versionInfo = version.getVersionInfo()?.getInfoString(),
-            renderer = version.rendererInfo,
-            visible = showGameInfo,
-            onClose = onInfoBoxClose
-        )
+        if (showGameInfo) {
+            CapyGameLoading(version.getVersionName(), onSkip = onInfoBoxClose)
+        }
 
         LogBox(
             enableLog = !viewModel.isEditingLayout && logState.value,
@@ -765,34 +760,15 @@ fun GameScreen(
             modifier = Modifier.fillMaxSize()
         )
 
-        GameMenuSubscreen(
-            state = viewModel.gameMenuState,
-            controlMenuTabIndex = viewModel.controlMenuTabIndex,
-            onControlMenuTabChange = { viewModel.controlMenuTabIndex = it },
-            gamepadViewModel = gamepadViewModel,
-            closeScreen = { viewModel.gameMenuState = MenuState.HIDE },
+        CapyGameMenu(
+            visible = viewModel.gameMenuState == MenuState.SHOW,
+            currentLayout = viewModel.currentControlFile,
+            onClose = { viewModel.gameMenuState = MenuState.HIDE },
+            onKeyboard = { eventViewModel.sendEvent(EventViewModel.Event.Game.SwitchIme(null)) },
+            onLog = { onLogStateChange(logState.next()) },
             onForceClose = { viewModel.forceCloseState = ForceCloseOperation.Show },
-            onSwitchLog = { onLogStateChange(logState.next()) },
-            onOpenNoteWeaver = {
-                viewModel.gameMenuState = MenuState.HIDE
-                eventViewModel.sendEvent(EventViewModel.Event.Game.OpenNoteWeaver)
-            },
-            enableTerracotta = MiscSettings.enableTerracotta.state,
-            onOpenTerracottaMenu = { terracottaViewModel.openMenu() },
-            onRefreshWindowSize = { eventViewModel.sendEvent(EventViewModel.Event.Game.RefreshSize) },
-            onInputMethod = {
-                eventViewModel.sendEvent(EventViewModel.Event.Game.SwitchIme(null))
-            },
-            onSendKeycode = { viewModel.sendKeycodeState = SendKeycodeState.ShowDialog },
-            onReplacementControl = { viewModel.replacementControlState = ReplacementControlState.Show },
-            onEditLayout = {
-                viewModel.startControlEditor(
-                    editorVM = editorViewModel
-                )
-            },
-            onShowToast = { text, duration ->
-                eventViewModel.sendToast(text, duration)
-            }
+            onResolution = { eventViewModel.sendEvent(EventViewModel.Event.Game.RefreshSize) },
+            onLayout = { viewModel.replaceControlLayout(it) }
         )
 
         if (ControlSettings.gamepadControl.state) {
@@ -829,9 +805,9 @@ fun GameScreen(
                 )
             }
         } else {
-            if (GameUiSettings.showMenuBall.state) {
+            if (GameUiSettings.showMenuBall.state && !showGameInfo) {
                 //在这里根据设置决定是否启用帧率捕获协程
-                val showFps = GameUiSettings.showFPS.state
+                val showFps = false
                 DisposableEffect(showFps) {
                     if (showFps) viewModel.startFpsCapture()
                     onDispose {
@@ -852,7 +828,7 @@ fun GameScreen(
                     fpsHistory = { viewModel.fpsHistory },
                     fpsMax = { viewModel.fpsMax },
                     fpsMin = { viewModel.fpsMin },
-                    showMemory = GameUiSettings.showMemory.state,
+                    showMemory = false,
                     opened = viewModel.gameMenuState == MenuState.SHOW,
                     alpha = GameUiSettings.menuBallOpacity.state / 100f,
                     onClick = {
@@ -863,13 +839,17 @@ fun GameScreen(
         }
     }
 
+    val stillLoading by androidx.compose.runtime.rememberUpdatedState(showGameInfo)
     LaunchedEffect(Unit) {
         eventViewModel.events
             .filterIsInstance<EventViewModel.Event.Game>()
             .collect { event ->
                 when (event) {
                     is EventViewModel.Event.Game.OnBack -> {
-                        if (viewModel.isEditingLayout) {
+                        if (stillLoading) {
+                            //yukleme ekraninda geri tusu: oyunu kapatma sorusu
+                            viewModel.forceCloseState = ForceCloseOperation.Show
+                        } else if (viewModel.isEditingLayout) {
                             //处于控制布局编辑模式
                             editorViewModel.onBackPressed(
                                 context = context,
@@ -896,109 +876,6 @@ fun GameScreen(
                     else -> { /*忽略*/ }
                 }
             }
-    }
-}
-
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
-@Composable
-private fun GameInfoBox(
-    versionName: String,
-    versionInfo: String?,
-    renderer: SimpleRendererInfo?,
-    visible: Boolean,
-    onClose: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    AnimatedVisibility(
-        visible = visible,
-        enter = fadeIn(),
-        exit = fadeOut(),
-        modifier = modifier
-    ) {
-        BackgroundCard(
-            modifier = modifier,
-            influencedByBackground = false,
-            shape = MaterialTheme.shapes.extraLarge
-        ) {
-            Row {
-                Row(
-                    modifier = Modifier
-                        .weight(1f, fill = false)
-                        .padding(vertical = 16.dp)
-                        .padding(start = 16.dp),
-                    horizontalArrangement = Arrangement.spacedBy(16.dp)
-                ) {
-                    LoadingIndicator(
-                        modifier = Modifier.align(Alignment.CenterVertically)
-                    )
-
-                    //提示信息
-                    Column(
-                        modifier = Modifier.weight(1f, fill = false),
-                        verticalArrangement = Arrangement.spacedBy(2.dp)
-                    ) {
-                        Text(
-                            text = stringResource(R.string.game_loading),
-                            style = MaterialTheme.typography.bodyLarge
-                        )
-                        Text(
-                            text = stringResource(R.string.game_loading_version_name, versionName),
-                            style = MaterialTheme.typography.labelLarge
-                        )
-                        versionInfo?.let { info ->
-                            Text(
-                                text = stringResource(R.string.game_loading_version_info, info),
-                                style = MaterialTheme.typography.labelLarge
-                            )
-                        }
-                        renderer?.let {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Text(
-                                    text = stringResource(R.string.game_loading_renderer, it.name),
-                                    style = MaterialTheme.typography.labelLarge
-                                )
-                                if (it.isPlugin) {
-                                    LittleTextLabel(
-                                        modifier = Modifier.padding(start = 6.dp),
-                                        text = stringResource(R.string.generic_plugin)
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
-
-                IconButton(
-                    modifier = Modifier.padding(top = 4.dp, end = 4.dp),
-                    onClick = onClose
-                ) {
-                    Icon(
-                        modifier = Modifier.size(18.dp),
-                        painter = painterResource(R.drawable.ic_close),
-                        contentDescription = stringResource(R.string.generic_close)
-                    )
-                }
-            }
-        }
-    }
-}
-
-@Preview(showBackground = false)
-@Composable
-private fun PreviewGameInfoBox() {
-    MaterialExpressiveTheme {
-        GameInfoBox(
-            versionName = "1.21.11",
-            versionInfo = "1.21.11",
-            renderer = SimpleRendererInfo(
-                name = "Mobile Glues",
-                isPlugin = true,
-            ),
-            visible = true,
-            onClose = {}
-        )
     }
 }
 

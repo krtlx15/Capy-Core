@@ -151,7 +151,7 @@ fun SwitchableMouseLayout(
     fun updateMousePointer(show: Boolean) {
         showMousePointer = show
     }
-    LaunchedEffect(cursorMode, hideMouseInClickMode) {
+    LaunchedEffect(cursorMode, hideMouseInClickMode, ControlSettings.mouseControlMode.state) {
         updateMousePointer(
             show = if (cursorMode == CURSOR_ENABLED) {
                 when {

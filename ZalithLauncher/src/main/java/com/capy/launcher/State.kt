@@ -1,5 +1,7 @@
 package com.capy.launcher
 
+import com.movtery.zalithlauncher.setting.enums.MouseControlMode
+import com.movtery.zalithlauncher.setting.RendererSettings
 import android.content.ContentValues
 import android.content.Context
 import android.graphics.Bitmap
@@ -64,7 +66,7 @@ val KEY_GROUPS: List<Pair<String, List<String>>> = listOf(
     "Rakam" to (0..9).map { it.toString() },
     "F tuşları" to (1..12).map { "F" + it },
     "Özel" to listOf(
-        "Shift", "Sol Shift", "Sağ Shift", "Ctrl", "Sol Ctrl", "Sağ Ctrl", "Alt", "Sol Alt", "Sağ Alt",
+        "Spear", "Shift", "Sol Shift", "Sağ Shift", "Ctrl", "Sol Ctrl", "Sağ Ctrl", "Alt", "Sol Alt", "Sağ Alt",
         "Tab", "Esc", "Enter", "Backspace", "Caps Lock", "Insert", "Delete", "Home", "End",
         "Page Up", "Page Down", "Print Screen", "Pause", "Süper"
     ),
@@ -112,6 +114,23 @@ fun defaultKeys(): List<KeyDef> {
     )
 }
 
+/** Birbirine hafifce giren tuslari kenar kenara getirir; bilerek ust uste konanlara dokunmaz. */
+fun tidyKeys(list: List<KeyDef>): List<KeyDef> {
+    val out = list.toMutableList()
+    val limit = 7f
+    for (i in out.indices) for (j in 0 until i) {
+        val a = out[j]
+        var b = out[i]
+        val ox = minOf(a.x + a.w, b.x + b.w) - maxOf(a.x, b.x)
+        val oy = minOf(a.y + a.h, b.y + b.h) - maxOf(a.y, b.y)
+        if (ox <= 0f || oy <= 0f || minOf(ox, oy) > limit) continue
+        b = if (ox < oy) b.copy(x = (if (b.x > a.x) a.x + a.w else a.x - b.w).coerceIn(0f, (960f - b.w).coerceAtLeast(0f)))
+        else b.copy(y = (if (b.y > a.y) a.y + a.h else a.y - b.h).coerceIn(0f, (REF_H - b.h).coerceAtLeast(0f)))
+        out[i] = b
+    }
+    return out
+}
+
 class AppState(val ctx: Context) {
     val sp = ctx.getSharedPreferences("capy", Context.MODE_PRIVATE)
     val instances = mutableStateListOf<Inst>()
@@ -130,6 +149,13 @@ class AppState(val ctx: Context) {
         REF_H = sp.getFloat("refh", (960f * smallPx / bigPx).coerceIn(400f, 700f))
         DP_F = 960f / (bigPx / dmi.density).coerceIn(500f, 2000f)
         cleanupOldFolders()
+        // cozunurluk bir kereligine %90'a cekilir
+        if (!sp.getBoolean("res90", false)) {
+            RendererSettings.resolutionRatio.save(90)
+            ControlSettings.mouseControlMode.save(MouseControlMode.CLICK)
+            ControlSettings.hideMouse.save(true)
+            sp.edit().putBoolean("res90", true).apply()
+        }
         loadKeys()
     }
 
@@ -329,7 +355,7 @@ class AppState(val ctx: Context) {
         try {
             val f = layoutFile(layout)
             val text = if (f.exists()) f.readText() else sp.getString("keys2", "[]") ?: "[]"
-            parseKeys(text)?.let { keys.addAll(it) }
+            parseKeys(text)?.let { keys.addAll(tidyKeys(it)) }
         } catch (e: Exception) {
         }
         if (keys.isEmpty()) {
@@ -410,7 +436,7 @@ class AppState(val ctx: Context) {
         if (!f.exists()) return false
         val list = parseKeys(f.readText()) ?: return false
         keys.clear()
-        keys.addAll(list)
+        keys.addAll(tidyKeys(list))
         layout = name
         sp.edit().putString("layout", name).putString("keys2", keysJson(list)).apply()
         return true
@@ -668,6 +694,9 @@ class AppState(val ctx: Context) {
             keys[i] = o.copy(y = ny.coerceIn(0f, (newH - o.h).coerceAtLeast(0f)))
         }
         REF_H = newH
+        val tidy = tidyKeys(keys.toList())
+        keys.clear()
+        keys.addAll(tidy)
         sp.edit().putFloat("refh", newH).apply()
         saveKeys()
     }

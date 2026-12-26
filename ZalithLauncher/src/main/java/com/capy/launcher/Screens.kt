@@ -230,10 +230,10 @@ fun SettingsScreen(st: AppState, nav: Nav) {
                                 "Görüntü motoru", "Siyah ekran veya çökme olursa başka birini seç.",
                                 renderers, RendererSettings.renderer.getValue()
                             ) { RendererSettings.renderer.save(it) }
-                            SliderRow(
-                                "Çözünürlük", "Oyun kasıyorsa düşür (örneğin 70). Görüntü biraz bulanır.",
-                                RendererSettings.resolutionRatio.getValue(), 25, 150, "%"
-                            ) { RendererSettings.resolutionRatio.save(it) }
+                            PickRow(
+                                "Çözünürlük", "Oyun kasıyorsa düşür. %100 yapınca oyun içi düğmeler küçülür.",
+                                RESOLUTIONS, ((RendererSettings.resolutionRatio.getValue() + 5) / 10 * 10).coerceIn(50, 150).toString()
+                            ) { RendererSettings.resolutionRatio.save(it.toInt()) }
                             SwitchRow("Tam ekran", "Oyun çentik dahil bütün ekranı kullanır.", RendererSettings.gameFullScreen.getValue()) { RendererSettings.gameFullScreen.save(it) }
                             SwitchRow("Yüksek yenileme hızı", "Ekran destekliyorsa 60'tan fazla kare.", RendererSettings.requestMaxRefreshRate.getValue()) { RendererSettings.requestMaxRefreshRate.save(it) }
                             SwitchRow("Sürekli performans", "Cihaz ısınınca ani yavaşlamayı azaltır.", RendererSettings.sustainedPerformance.getValue()) { RendererSettings.sustainedPerformance.save(it) }

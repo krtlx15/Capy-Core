@@ -18,6 +18,8 @@
 
 package com.movtery.zalithlauncher.ui.control.event
 
+import com.movtery.zalithlauncher.setting.enums.MouseControlMode
+import com.movtery.zalithlauncher.setting.ControlSettings
 import com.movtery.inputmap.keycodes.ControlEventKeycode
 import org.lwjgl.glfw.CallbackBridge
 
@@ -45,6 +47,8 @@ fun lwjglEvent(
 const val LAUNCHER_EVENT_SWITCH_IME = "launcher.event.switch_ime"
 /** 切换菜单 */
 const val LAUNCHER_EVENT_SWITCH_MENU = "launcher.event.switch_menu"
+/** Capy: sanal fare imlecini ac/kapa */
+const val LAUNCHER_EVENT_TOGGLE_CURSOR = "launcher.event.toggle_cursor"
 /** 控制虚拟鼠标滚轮上-长按一直触发 */
 const val LAUNCHER_EVENT_SCROLL_UP = "launcher.event.scroll_up"
 /** 控制虚拟鼠标滚轮上-单次点击 */
@@ -77,6 +81,10 @@ fun launcherEvent(
             when (eventKey) {
                 LAUNCHER_EVENT_SWITCH_IME -> onSwitchIME()
                 LAUNCHER_EVENT_SWITCH_MENU -> onSwitchMenu()
+                LAUNCHER_EVENT_TOGGLE_CURSOR -> ControlSettings.mouseControlMode.save(
+                    if (ControlSettings.mouseControlMode.getValue() == MouseControlMode.SLIDE) MouseControlMode.CLICK
+                    else MouseControlMode.SLIDE
+                )
                 LAUNCHER_EVENT_SCROLL_UP_SINGLE -> onSingleScrollUp()
                 LAUNCHER_EVENT_SCROLL_DOWN_SINGLE -> onSingleScrollDown()
             }
