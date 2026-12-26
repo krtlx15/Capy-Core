@@ -83,6 +83,17 @@ public class FolderProvider extends DocumentsProvider {
         }
     }
 
+    private static final String DIR_INSTANCES = "instances";
+    private static final String DIR_MINECRAFT = "minecraft";
+
+    private File minecraftDir() {
+        return androidDataDir == null ? null : new File(androidDataDir, "files/.minecraft");
+    }
+
+    private File instancesDir() {
+        return androidDataDir == null ? null : new File(minecraftDir(), "versions");
+    }
+
     /**
      * 返回null表示在根目录
      */
@@ -117,7 +128,11 @@ public class FolderProvider extends DocumentsProvider {
             subPath = filename.substring(i + 1);
         }
         File f = null;
-        if (type.equalsIgnoreCase("android_data") && androidDataDir != null) {
+        if (type.equals(DIR_INSTANCES) && instancesDir() != null) {
+            f = new File(instancesDir(), subPath);
+        } else if (type.equals(DIR_MINECRAFT) && minecraftDir() != null) {
+            f = new File(minecraftDir(), subPath);
+        } else if (type.equalsIgnoreCase("android_data") && androidDataDir != null) {
             f = new File(androidDataDir, subPath);
         }
         if (f == null) {
@@ -141,7 +156,7 @@ public class FolderProvider extends DocumentsProvider {
         final MatrixCursor.RowBuilder row = result.newRow();
         row.add(Root.COLUMN_ROOT_ID, packageName);
         row.add(Root.COLUMN_DOCUMENT_ID, packageName);
-        row.add(Root.COLUMN_SUMMARY, packageName);
+        row.add(Root.COLUMN_SUMMARY, "Dosyalarım");
         row.add(Root.COLUMN_FLAGS, Root.FLAG_SUPPORTS_CREATE | Root.FLAG_SUPPORTS_IS_CHILD);
         row.add(Root.COLUMN_TITLE, applicationName);
         row.add(Root.COLUMN_MIME_TYPES, "*/*");
@@ -164,8 +179,10 @@ public class FolderProvider extends DocumentsProvider {
         final MatrixCursor result = new MatrixCursor(projection != null ? projection : DEFAULT_DOCUMENT_PROJECTION);
         final File parent = getFileForDocId(parentDocumentId);
         if (parent == null) {
-            if (androidDataDir != null && androidDataDir.exists()) {
-                includeFile(result, parentDocumentId + "/android_data", androidDataDir);
+            if (androidDataDir != null) {
+                instancesDir().mkdirs();
+                includeFile(result, parentDocumentId + "/" + DIR_INSTANCES, instancesDir());
+                includeFile(result, parentDocumentId + "/" + DIR_MINECRAFT, minecraftDir());
             }
         } else {
             File[] files = parent.listFiles();
@@ -418,7 +435,7 @@ public class FolderProvider extends DocumentsProvider {
         if (file == null) {
             final MatrixCursor.RowBuilder row = result.newRow();
             row.add(Document.COLUMN_DOCUMENT_ID, packageName);
-            row.add(Document.COLUMN_DISPLAY_NAME, packageName);
+            row.add(Document.COLUMN_DISPLAY_NAME, "Capy Launcher");
             row.add(Document.COLUMN_SIZE, 0L);
             row.add(Document.COLUMN_MIME_TYPE, Document.MIME_TYPE_DIR);
             row.add(Document.COLUMN_LAST_MODIFIED, 0);
@@ -434,8 +451,9 @@ public class FolderProvider extends DocumentsProvider {
         } else if (file.canWrite()) {
             flags |= Document.FLAG_SUPPORTS_WRITE;
         }
+        boolean topFolder = file.equals(instancesDir()) || file.equals(minecraftDir());
         //noinspection ConstantConditions
-        if (file.getParentFile().canWrite()) {
+        if (!topFolder && file.getParentFile().canWrite()) {
             flags |= Document.FLAG_SUPPORTS_DELETE;
             flags |= Document.FLAG_SUPPORTS_RENAME;
         }
@@ -444,6 +462,10 @@ public class FolderProvider extends DocumentsProvider {
         boolean addExtras = false;
         if (androidDataDir != null && path.equals(androidDataDir.getPath())) {
             displayName = "android_data";
+        } else if (file.equals(instancesDir())) {
+            displayName = DIR_INSTANCES;
+        } else if (file.equals(minecraftDir())) {
+            displayName = DIR_MINECRAFT;
         } else {
             displayName = file.getName();
             addExtras = true;

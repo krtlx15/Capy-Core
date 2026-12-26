@@ -29,9 +29,14 @@ fun EmptyLoadingScreen(
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             Image(
-                modifier = Modifier.size(58.dp),
+                modifier = Modifier.size(150.dp),
                 painter = painterResource(R.drawable.img_launcher),
                 contentDescription = stringResource(R.string.generic_loading)
+            )
+            androidx.compose.material3.Text(
+                text = "Capy Launcher",
+                color = androidx.compose.material3.MaterialTheme.colorScheme.primary,
+                style = androidx.compose.material3.MaterialTheme.typography.titleLarge
             )
             LinearWavyProgressIndicator(
                 modifier = Modifier.width(128.dp),

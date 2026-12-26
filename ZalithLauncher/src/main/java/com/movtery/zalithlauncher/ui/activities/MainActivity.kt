@@ -270,7 +270,16 @@ class MainActivity : BaseAppCompatActivity() {
             }
         }
 
-        com.capy.launcher.CapyBridge.play = { launchGameViewModel.tryLaunch() }
+        com.capy.launcher.CapyBridge.play = {
+            lifecycleScope.launch {
+                //Oyun her zaman Capy tus duzeniyle acilir
+                val message = capyState.applyLayoutToGame()
+                if (message.startsWith(com.capy.launcher.LAYOUT_ERROR)) {
+                    Toast.makeText(this@MainActivity, message, Toast.LENGTH_LONG).show()
+                }
+                launchGameViewModel.tryLaunch()
+            }
+        }
         setContent {
             ZalithLauncherTheme(
                 backgroundViewModel = backgroundViewModel

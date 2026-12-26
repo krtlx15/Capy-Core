@@ -1,6 +1,8 @@
 package com.capy.launcher
 
+import android.content.Intent
 import android.net.Uri
+import android.provider.DocumentsContract
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
@@ -59,7 +61,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.movtery.zalithlauncher.R
 import com.movtery.zalithlauncher.game.account.wardrobe.skin.DefaultSkins
-import com.movtery.zalithlauncher.game.control.ControlManager
 import com.movtery.zalithlauncher.game.multirt.RuntimesManager
 import com.movtery.zalithlauncher.game.renderer.Renderers
 import com.movtery.zalithlauncher.game.version.installed.VersionsManager
@@ -240,17 +241,6 @@ fun SettingsScreen(st: AppState, nav: Nav) {
                         }
                         "Kontroller" -> {
                             CapyBtn("Ekran tuşlarını düzenle", Modifier.fillMaxWidth(), primary = true) { nav.go("control") }
-                            val layouts by ControlManager.dataList.collectAsState()
-                            LaunchedEffect(Unit) { ControlManager.refresh() }
-                            if (layouts.isNotEmpty()) {
-                                androidx.compose.runtime.key(layouts.size) {
-                                    PickRow(
-                                        "Oyundaki tuş düzeni", "capy_ ile başlayanlar senin düzenlediklerin.",
-                                        layouts.map { it.file.name to it.file.nameWithoutExtension },
-                                        ControlSettings.controlLayout.getValue()
-                                    ) { ControlSettings.controlLayout.save(it) }
-                                }
-                            }
                             SliderRow("Kamera hızı", "Ekranı kaydırınca dönme hızı.", ControlSettings.mouseCaptureSensitivity.getValue(), 25, 300, "%") { ControlSettings.mouseCaptureSensitivity.save(it) }
                             SliderRow("Menüde imleç hızı", "", ControlSettings.cursorSensitivity.getValue(), 25, 300, "%") { ControlSettings.cursorSensitivity.save(it) }
                             SliderRow("İmleç boyutu", "", ControlSettings.mouseSize.getValue() ?: 24, 5, 50, "") { ControlSettings.mouseSize.save(it) }
@@ -514,7 +504,12 @@ fun FilesScreen(st: AppState, nav: Nav) {
     val canAdd = sub == "mods" || sub == "resourcepacks" || sub == "shaderpacks"
     Shell("", "Dosyalarım", cur.name, true, nav, st) {
         Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            SideTabs(FILE_TABS.map { it.first }, tab) { tab = it }
+            Column(Modifier.width(190.dp).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(Modifier.weight(1f)) { SideTabs(FILE_TABS.map { it.first }, tab) { tab = it } }
+                CapyBtn("📂 Dosya yöneticisi", Modifier.fillMaxWidth(), primary = true, fontSize = 13) {
+                    openFileManager(ctx, if (cur.version.isBlank()) null else cur.name)
+                }
+            }
             Column(Modifier.weight(1f).fillMaxHeight().card(18).padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(tab + " (" + files.size + ")", color = C.gold2, fontSize = 16.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.weight(1f))
@@ -564,6 +559,28 @@ fun FilesScreen(st: AppState, nav: Nav) {
             tick++
         }
     }
+}
+
+/** Telefonun dosya yoneticisini Capy'nin instance klasorunde acar. */
+fun openFileManager(ctx: android.content.Context, instance: String?) {
+    val authority = ctx.packageName + ".document.provider"
+    val docId = ctx.packageName + "/instances" + (if (instance != null) "/" + instance else "")
+    val tries = listOf(
+        DocumentsContract.buildDocumentUri(authority, docId) to DocumentsContract.Document.MIME_TYPE_DIR,
+        DocumentsContract.buildRootUri(authority, ctx.packageName) to "vnd.android.document/root"
+    )
+    for ((uri, type) in tries) {
+        try {
+            ctx.startActivity(
+                Intent(Intent.ACTION_VIEW).setDataAndType(uri, type).addFlags(
+                    Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+                )
+            )
+            return
+        } catch (e: Exception) {
+        }
+    }
+    toast(ctx, "Açılamadı. Dosyalar uygulamasını aç, soldaki menüden Capy Launcher'a dokun.")
 }
 
 // ---------------- INSTANCE ----------------

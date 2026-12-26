@@ -33,6 +33,8 @@ import com.movtery.zalithlauncher.path.PathManager
 import com.movtery.zalithlauncher.setting.ControlSettings
 import com.movtery.layer_controller.utils.saveToFile
 
+const val LAYOUT_ERROR = "Oyuna uygulanamadı"
+
 data class Inst(
     val name: String,
     val version: String,
@@ -151,7 +153,11 @@ class AppState(val ctx: Context) {
                 ?: info?.loaderInfos?.firstOrNull { it.loader.displayName == "OptiFine" }?.loader?.displayName
                 ?: "Vanilla"
             instances.add(Inst(n, info?.minecraftVersion ?: n, loader))
-            try { instDirs[n] = v.getGameDir() } catch (e: Exception) { }
+            try {
+                val dir = v.getGameDir()
+                instDirs[n] = dir
+                for (sub in listOf("mods", "resourcepacks", "shaderpacks", "saves")) File(dir, sub).mkdirs()
+            } catch (e: Exception) { }
         }
         val names = list.map { it.getVersionName() }
         selected = names.indexOf(current).let { if (it < 0) 0 else it }
@@ -337,6 +343,7 @@ class AppState(val ctx: Context) {
     suspend fun applyLayoutToGame(): String = withContext(Dispatchers.IO) {
         try {
             val file = File(PathManager.DIR_CONTROL_LAYOUTS, "capy_" + safe(layout) + ".json")
+            file.parentFile?.mkdirs()
             val dm = ctx.resources.displayMetrics
             val widthPx = maxOf(dm.widthPixels, dm.heightPixels).toFloat()
             CapyLayout.build(layout, keys.toList(), REF_H, widthPx).saveToFile(file)
@@ -344,7 +351,7 @@ class AppState(val ctx: Context) {
             ControlManager.refresh()
             "Kaydedildi. Oyunda bu düzen kullanılacak."
         } catch (e: Exception) {
-            "Oyuna uygulanamadı: " + (e.message ?: e.toString())
+            LAYOUT_ERROR + ": " + (e.message ?: e.toString())
         }
     }
 
